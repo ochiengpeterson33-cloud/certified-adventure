@@ -12,7 +12,11 @@ import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { usePackages } from '../hooks/useSupabaseData';
+import {
+  usePackages,
+  useHomepageVisibility,
+  DEFAULT_HOMEPAGE_VISIBILITY,
+} from '../hooks/useSupabaseData';
 
 interface NavbarProps {
   onOpenBookingModal: (destination?: string) => void;
@@ -31,6 +35,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
   const location = useLocation();
 
   const { data: packages } = usePackages();
+  const { data: visibilityData } = useHomepageVisibility();
+  const visSections = (visibilityData || DEFAULT_HOMEPAGE_VISIBILITY).sections;
   const featuredPackages = packages?.filter(p => p.active !== false).slice(0, 4) || [];
   const hamburgerButtonRef = useRef<HTMLButtonElement>(null);
   const drawerCloseButtonRef = useRef<HTMLButtonElement>(null);
@@ -91,16 +97,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
   }, [location.pathname]);
 
   const navLinks = [
-    { name: 'HOME', id: 'home' },
-    { name: 'EXPERIENCES', id: 'experiences' },
-    { name: 'ADVENTURES', id: 'packages', hasMegaMenu: true },
-    { name: 'DESTINATIONS', id: 'destinations' },
-    { name: 'GALLERY', id: 'gallery' },
-    { name: 'EVENTS', id: 'events' },
-    { name: 'MERCH', id: 'merch' },
-    { name: 'ABOUT', id: 'about' },
-    { name: 'CONTACT', id: 'contact' },
-  ];
+    { name: 'HOME', id: 'home', visible: true },
+    { name: 'EXPERIENCES', id: 'experiences', visible: visSections.experiences },
+    { name: 'ADVENTURES', id: 'packages', hasMegaMenu: true, visible: visSections.packages },
+    { name: 'DESTINATIONS', id: 'destinations', visible: visSections.destinations },
+    { name: 'GALLERY', id: 'gallery', visible: visSections.gallery },
+    { name: 'EVENTS', id: 'events', visible: visSections.events },
+    { name: 'MERCH', id: 'merch', visible: visSections.merch },
+    { name: 'ABOUT', id: 'about', visible: visSections.why_choose_us },
+    { name: 'CONTACT', id: 'contact', visible: visSections.contact },
+  ].filter((link) => link.visible);
 
   const handleLinkClick = (id: string) => {
     const isPublicSection = location.pathname === '/' || ['home', 'experiences', 'packages', 'adventures', 'destinations', 'gallery', 'events', 'merch', 'about', 'contact'].includes(location.pathname.replace(/^\//, ''));
@@ -132,13 +138,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 font-['Poppins'] ${
         isScrolled
-          ? 'bg-white/95 backdrop-blur-2xl border-b border-slate-200 shadow-md'
-          : 'bg-white/85 backdrop-blur-md'
+          ? 'bg-white/95 dark:bg-[#08121B]/90 backdrop-blur-2xl border-b border-slate-200/80 dark:border-white/10 shadow-md dark:shadow-[0_10px_30px_rgba(0,0,0,0.35)]'
+          : 'bg-white/85 dark:bg-[#08121B]/75 backdrop-blur-md'
       }`}
     >
       {/* Top Bar */}
       <div
-        className={`w-full bg-slate-900 text-slate-200 text-[10px] sm:text-[11px] px-4 sm:px-6 xl:px-8 transition-all duration-500 overflow-hidden ${
+        className={`w-full bg-[#08121B] text-[#F4E8D2]/90 text-[10px] sm:text-[11px] px-4 sm:px-6 xl:px-8 transition-all duration-500 overflow-hidden ${
           isScrolled ? 'h-0 opacity-0' : 'h-[34px] flex items-center'
         }`}
       >
@@ -174,7 +180,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
             onClick={() => handleLinkClick('home')}
             className="flex items-center min-w-0 flex-1 sm:flex-initial sm:shrink-0 cursor-pointer"
           >
-            <Logo variant="full" darkText={true} showTagline={true} compactHeader={true} />
+            <Logo variant="full" darkText={!isDark} showTagline={true} compactHeader={true} />
           </div>
 
           {/* 2. Dedicated Center Navigation Links Container */}
@@ -193,7 +199,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
                   <button
                     onClick={() => link.hasMegaMenu ? setMegaMenuOpen(!megaMenuOpen) : handleLinkClick(link.id)}
                     className={`relative font-medium text-[11.5px] min-[1400px]:text-[13px] 2xl:text-[13.5px] min-[1400px]:tracking-wide whitespace-nowrap transition-all duration-300 flex items-center gap-1 py-1.5 group cursor-pointer ${
-                      activeSection === link.id ? 'text-[#FF7A00]' : 'text-gray-800 hover:text-[#FF7A00]'
+                      activeSection === link.id ? 'text-[#E67A3A] dark:text-[#FF9E64]' : 'text-gray-800 dark:text-[#F4E8D2]/90 hover:text-[#E67A3A] dark:hover:text-[#FF9E64]'
                     }`}
                   >
                     <span>{link.name}</span>
@@ -216,11 +222,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: 15 }}
                           transition={{ duration: 0.3 }}
-                          className="absolute top-full left-1/2 -translate-x-1/2 w-[90vw] max-w-[880px] bg-white rounded-3xl shadow-xl border border-slate-200 p-6 overflow-hidden z-50 cursor-default"
+                          className="absolute top-full left-1/2 -translate-x-1/2 w-[90vw] max-w-[880px] bg-white dark:bg-[#0C1A26]/95 dark:backdrop-blur-2xl rounded-3xl shadow-xl dark:shadow-[0_24px_60px_rgba(0,0,0,0.55)] border border-slate-200 dark:border-white/15 p-6 overflow-hidden z-50 cursor-default"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <div className="flex justify-between items-center mb-6">
-                            <h3 className="text-xl font-bold text-gray-900">Featured Adventures</h3>
+                            <h3 className="text-xl font-bold text-gray-900 dark:text-white">Featured Adventures</h3>
                             <button onClick={() => { handleLinkClick('packages'); setMegaMenuOpen(false); }} className="text-[#FF7A00] font-semibold text-sm hover:underline flex items-center gap-1">
                               View All <ArrowRight className="w-4 h-4" />
                             </button>
@@ -228,7 +234,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
                           {featuredPackages.length > 0 ? (
                             <div className="grid grid-cols-4 gap-4">
                               {featuredPackages.map((pkg: any, idx: number) => (
-                                <div key={idx} onClick={() => { onOpenBookingModal(pkg.title); setMegaMenuOpen(false); }} className="group cursor-pointer rounded-xl overflow-hidden bg-gray-50 hover:bg-white border border-transparent hover:border-gray-100 hover:shadow-xl transition-all duration-300">
+                                <div key={idx} onClick={() => { onOpenBookingModal(pkg.title); setMegaMenuOpen(false); }} className="group cursor-pointer rounded-xl overflow-hidden bg-gray-50 hover:bg-white dark:bg-white/[0.04] dark:hover:bg-white/[0.08] border border-transparent hover:border-gray-100 dark:border-white/10 dark:hover:border-[#E67A3A]/45 hover:shadow-xl transition-all duration-300">
                                   <div className="aspect-[4/3] overflow-hidden relative bg-[#08121B]">
                                     {(pkg.featured_image || pkg.image_url || pkg.image) ? (
                                       <img loading="lazy" src={pkg.featured_image || pkg.image_url || pkg.image} alt={pkg.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
@@ -240,13 +246,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
                                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                                   </div>
                                   <div className="p-4">
-                                    <h4 className="font-bold text-gray-900 text-sm mb-1 line-clamp-1 group-hover:text-[#FF7A00] transition-colors">{pkg.title}</h4>
+                                    <h4 className="font-bold text-gray-900 dark:text-white text-sm mb-1 line-clamp-1 group-hover:text-[#FF7A00] transition-colors">{pkg.title}</h4>
                                     {pkg.description && (
-                                      <p className="text-xs text-gray-500 line-clamp-2 mb-3">{pkg.description}</p>
+                                      <p className="text-xs text-gray-500 dark:text-[#F4E8D2]/65 line-clamp-2 mb-3">{pkg.description}</p>
                                     )}
                                     <div className="flex items-center justify-between">
                                       <span className="font-bold text-[#FF7A00] text-sm">{pkg.price ? `$${pkg.price}` : 'Custom Quote'}</span>
-                                      <button className="text-xs font-bold text-gray-900 bg-gray-200 px-3 py-1.5 rounded-lg group-hover:bg-[#FF7A00] group-hover:text-white transition-colors">
+                                      <button className="text-xs font-bold text-gray-900 dark:text-[#F4E8D2] bg-gray-200 dark:bg-white/10 px-3 py-1.5 rounded-lg group-hover:bg-[#FF7A00] group-hover:text-white transition-colors">
                                         View
                                       </button>
                                     </div>
@@ -255,7 +261,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
                               ))}
                             </div>
                           ) : (
-                            <div className="py-8 text-center text-sm text-gray-500">
+                            <div className="py-8 text-center text-sm text-gray-500 dark:text-[#F4E8D2]/60">
                               No featured packages published yet. Add packages from the admin panel.
                             </div>
                           )}
@@ -276,7 +282,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
                 onClick={toggleTheme}
                 aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                 title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                className="w-8 h-8 min-[1400px]:w-9 min-[1400px]:h-9 2xl:w-10 2xl:h-10 rounded-full bg-slate-100 hover:bg-orange-50 text-slate-700 hover:text-[#F97316] flex items-center justify-center transition-all duration-200 group relative shrink-0 cursor-pointer border border-slate-200/80"
+                className="w-8 h-8 min-[1400px]:w-9 min-[1400px]:h-9 2xl:w-10 2xl:h-10 rounded-full bg-slate-100 hover:bg-orange-50 dark:bg-white/[0.06] dark:hover:bg-[#E67A3A]/15 text-slate-700 dark:text-[#F4E8D2] hover:text-[#F97316] dark:hover:text-[#FF9E64] flex items-center justify-center transition-all duration-200 group relative shrink-0 cursor-pointer border border-slate-200/80 dark:border-white/15"
               >
                 {isDark ? (
                   <Sun className="w-[16px] h-[16px] min-[1400px]:w-[17px] min-[1400px]:h-[17px] 2xl:w-[18px] 2xl:h-[18px] text-[#FF7A00] transition-transform group-hover:rotate-45" />
@@ -294,11 +300,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
                   key={i}
                   onClick={Action.onClick}
                   aria-label={Action.label}
-                  className="w-8 h-8 min-[1400px]:w-9 min-[1400px]:h-9 2xl:w-10 2xl:h-10 rounded-full bg-transparent flex items-center justify-center text-slate-600 hover:bg-orange-50 hover:text-[#F97316] transition-all duration-200 group relative shrink-0 cursor-pointer"
+                  className="w-8 h-8 min-[1400px]:w-9 min-[1400px]:h-9 2xl:w-10 2xl:h-10 rounded-full bg-transparent flex items-center justify-center text-slate-600 dark:text-[#F4E8D2]/80 hover:bg-orange-50 dark:hover:bg-white/[0.08] hover:text-[#F97316] dark:hover:text-[#FF9E64] transition-all duration-200 group relative shrink-0 cursor-pointer"
                 >
                   <Action.icon className="w-[17px] h-[17px] min-[1400px]:w-[18px] min-[1400px]:h-[18px] 2xl:w-5 2xl:h-5 transition-transform group-active:scale-95" />
                   {i === 3 && totalCount > 0 && (
-                    <span className="absolute top-0 right-0 bg-[#FF7A00] text-white text-[10px] font-bold min-w-4 h-4 px-1 rounded-full flex items-center justify-center border border-white shadow-sm shadow-[#FF7A00]/50 animate-pulse">
+                    <span className="absolute top-0 right-0 bg-[#FF7A00] text-white text-[10px] font-bold min-w-4 h-4 px-1 rounded-full flex items-center justify-center border border-white dark:border-[#08121B] shadow-sm shadow-[#FF7A00]/50 animate-pulse">
                       {totalCount}
                     </span>
                   )}
@@ -327,7 +333,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
                 onClick={toggleTheme}
                 aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                 title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                className="w-9 h-9 rounded-full bg-slate-100 hover:bg-orange-50 text-slate-700 hover:text-[#F97316] flex items-center justify-center transition-all duration-200 group relative shrink-0 cursor-pointer border border-slate-200/80"
+                className="w-9 h-9 rounded-full bg-slate-100 hover:bg-orange-50 dark:bg-white/[0.06] dark:hover:bg-[#E67A3A]/15 text-slate-700 dark:text-[#F4E8D2] hover:text-[#F97316] dark:hover:text-[#FF9E64] flex items-center justify-center transition-all duration-200 group relative shrink-0 cursor-pointer border border-slate-200/80 dark:border-white/15"
               >
                 {isDark ? (
                   <Sun className="w-[17px] h-[17px] text-[#FF7A00]" />
@@ -345,11 +351,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
                   key={i}
                   onClick={Action.onClick}
                   aria-label={Action.label}
-                  className="w-9 h-9 rounded-full bg-transparent flex items-center justify-center text-slate-600 hover:bg-orange-50 hover:text-[#F97316] transition-all duration-200 group relative shrink-0 cursor-pointer"
+                  className="w-9 h-9 rounded-full bg-transparent flex items-center justify-center text-slate-600 dark:text-[#F4E8D2]/80 hover:bg-orange-50 dark:hover:bg-white/[0.08] hover:text-[#F97316] dark:hover:text-[#FF9E64] transition-all duration-200 group relative shrink-0 cursor-pointer"
                 >
                   <Action.icon className="w-[18px] h-[18px] transition-transform group-active:scale-95" />
                   {i === 3 && totalCount > 0 && (
-                    <span className="absolute top-0 right-0 bg-[#FF7A00] text-white text-[10px] font-bold min-w-4 h-4 px-1 rounded-full flex items-center justify-center border border-white shadow-sm shadow-[#FF7A00]/50 animate-pulse">
+                    <span className="absolute top-0 right-0 bg-[#FF7A00] text-white text-[10px] font-bold min-w-4 h-4 px-1 rounded-full flex items-center justify-center border border-white dark:border-[#08121B] shadow-sm shadow-[#FF7A00]/50 animate-pulse">
                       {totalCount}
                     </span>
                   )}
@@ -374,10 +380,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
                 exit={{ opacity: 0, scale: 0.8 }}
                 onClick={openCart}
                 aria-label="Shopping Cart"
-                className="md:hidden w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gray-100 active:bg-orange-50 active:scale-95 flex items-center justify-center text-gray-800 hover:text-[#FF7A00] border border-gray-200 shadow-sm transition-all relative shrink-0 cursor-pointer"
+                className="md:hidden w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gray-100 dark:bg-white/[0.06] active:bg-orange-50 dark:active:bg-[#E67A3A]/20 active:scale-95 flex items-center justify-center text-gray-800 dark:text-[#F4E8D2] hover:text-[#FF7A00] border border-gray-200 dark:border-white/15 shadow-sm transition-all relative shrink-0 cursor-pointer"
               >
                 <ShoppingCart className="w-5 h-5" />
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF7A00] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white shadow-sm">
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF7A00] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-[#08121B] shadow-sm">
                   {totalCount}
                 </span>
               </motion.button>
@@ -391,7 +397,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-navigation-drawer"
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gray-100 hover:bg-orange-50 active:scale-95 flex items-center justify-center text-gray-900 hover:text-[#FF7A00] border border-gray-200 shadow-sm transition-colors duration-200 shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00]"
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gray-100 hover:bg-orange-50 dark:bg-white/[0.06] dark:hover:bg-[#E67A3A]/15 active:scale-95 flex items-center justify-center text-gray-900 dark:text-[#F4E8D2] hover:text-[#FF7A00] border border-gray-200 dark:border-white/15 shadow-sm transition-colors duration-200 shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00]"
             >
               {mobileMenuOpen ? <X className="w-5 h-5 sm:w-6 sm:h-6" /> : <Menu className="w-5 h-5 sm:w-6 sm:h-6" />}
             </button>

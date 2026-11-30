@@ -172,27 +172,27 @@ export const Register: React.FC = () => {
   return (
     <>
       <AuthSpotlightShell
-        leftTitle="Don't Have An Account?"
+        leftTitle="Join the Adventure"
         leftDescription="Register to access all the features of Certified Adventures. Book safaris, manage itineraries, and join events in one place."
-        formTitle={success ? (hasSession ? 'Welcome Aboard' : 'Check Your Email') : 'Sign Up'}
+        formTitle={success ? (hasSession ? 'Welcome Aboard' : 'Check Your Email') : 'Create Account'}
       >
         {success ? (
           <div className="py-2">
-            <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-4 border bg-[#FF6A00]/20 text-[#FF9E64] border-[#FF6A00]/40">
+            <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-4 border bg-[#E67A3A]/15 text-[#E67A3A] dark:text-[#FF9E64] border-[#E67A3A]/35">
               <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
             </div>
 
             {hasSession ? (
               <>
-                <p className="text-sm mb-6 leading-relaxed text-white/85">
+                <p className="text-sm mb-6 leading-relaxed text-slate-700 dark:text-[#F4E8D2]/85">
                   Your account has been created and you are now signed in as{' '}
-                  <strong>{displayName || email}</strong>.
+                  <strong className="text-slate-900 dark:text-white">{displayName || email}</strong>.
                 </p>
                 <div className="flex flex-col gap-3">
                   <button
                     type="button"
                     onClick={() => navigate('/profile')}
-                    className="w-full min-h-[46px] rounded-full font-medium text-sm transition-all flex items-center justify-center gap-2 cursor-pointer bg-[#FF6A00] hover:bg-[#E67A3A] text-white"
+                    className="w-full min-h-[48px] rounded-xl font-['Poppins'] font-bold text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer bg-gradient-to-r from-[#E67A3A] to-[#FF6A00] hover:from-[#FF6A00] hover:to-[#ff8524] text-white shadow-lg shadow-[#E67A3A]/25"
                   >
                     <User className="w-4 h-4" aria-hidden="true" />
                     <span>Go to My Profile</span>
@@ -200,22 +200,22 @@ export const Register: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('/')}
-                    className="w-full min-h-[46px] rounded-full font-medium text-sm border border-white/30 hover:border-white/60 transition-colors flex items-center justify-center gap-2 cursor-pointer text-white bg-white/5 hover:bg-white/10"
+                    className="w-full min-h-[46px] rounded-xl font-['Poppins'] font-semibold text-sm border border-slate-900/15 dark:border-white/20 hover:border-[#E67A3A]/60 transition-colors flex items-center justify-center gap-2 cursor-pointer text-slate-800 dark:text-white bg-slate-900/[0.04] dark:bg-white/[0.06]"
                   >
-                    <Compass className="w-4 h-4" aria-hidden="true" />
+                    <Compass className="w-4 h-4 text-[#E67A3A]" aria-hidden="true" />
                     <span>Explore Adventures</span>
                   </button>
                 </div>
               </>
             ) : (
               <>
-                <p className="text-sm mb-6 leading-relaxed text-white/85">
-                  We&apos;ve sent a verification link to <strong>{email}</strong>. Please check your
+                <p className="text-sm mb-6 leading-relaxed text-slate-700 dark:text-[#F4E8D2]/85">
+                  We&apos;ve sent a verification link to <strong className="text-slate-900 dark:text-white">{email}</strong>. Please check your
                   inbox or spam folder to complete registration.
                 </p>
                 <Link
                   to="/login"
-                  className="inline-flex w-full min-h-[46px] rounded-full items-center justify-center gap-2 font-medium text-sm transition-colors border border-white/75 hover:border-[#FF6A00] hover:bg-[#FF6A00] text-white"
+                  className="inline-flex w-full min-h-[48px] rounded-xl items-center justify-center gap-2 font-['Poppins'] font-bold text-sm uppercase tracking-wider transition-all bg-gradient-to-r from-[#E67A3A] to-[#FF6A00] hover:from-[#FF6A00] hover:to-[#ff8524] text-white shadow-lg shadow-[#E67A3A]/25"
                 >
                   <span>Proceed to Sign In</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -228,9 +228,9 @@ export const Register: React.FC = () => {
             {error && (
               <div
                 role="alert"
-                className="px-3.5 py-3 rounded-xl text-xs sm:text-sm flex items-start gap-2.5 border bg-red-950/70 border-red-400/40 text-red-100"
+                className="px-3.5 py-3 rounded-xl text-xs sm:text-sm flex items-start gap-2.5 border bg-red-50/90 dark:bg-red-950/70 border-red-300 dark:border-red-400/40 text-red-800 dark:text-red-100"
               >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-300" aria-hidden="true" />
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-300" aria-hidden="true" />
                 <span className="leading-snug">{error}</span>
               </div>
             )}
@@ -242,49 +242,58 @@ export const Register: React.FC = () => {
               label="Continue with Google"
             />
 
-            {/* Email Underline Input */}
-            <div className="relative border-b border-white/45 focus-within:border-[#FF6A00] transition-colors">
-              <label htmlFor="register-email" className="sr-only">
-                Email
+            {/* Email */}
+            <div>
+              <label
+                htmlFor="register-email"
+                className="block text-[11px] font-['Poppins'] font-bold uppercase tracking-wider text-slate-700 dark:text-[#F4E8D2]/80 mb-1"
+              >
+                Email Address
               </label>
-              <input
-                id="register-email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Email"
-                className="w-full min-h-[44px] bg-transparent pr-10 py-2 text-base sm:text-[15px] text-white placeholder-white/65 focus:outline-none"
-              />
-              <div className="absolute inset-y-0 right-0 flex items-center pointer-events-none text-white/75">
-                <Mail className="w-4 h-4" aria-hidden="true" />
+              <div className="relative">
+                <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-[#F4E8D2]/50 pointer-events-none" aria-hidden="true" />
+                <input
+                  id="register-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl bg-white/80 dark:bg-white/[0.06] border border-slate-900/15 dark:border-white/15 focus:border-[#E67A3A] dark:focus:border-[#FF9E64] focus:outline-none focus:ring-2 focus:ring-[#E67A3A]/20 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-white/40 transition-colors"
+                />
               </div>
             </div>
 
             {/* First & Last Name Row */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="relative border-b border-white/45 focus-within:border-[#FF6A00] transition-colors min-w-0">
-                <label htmlFor="register-firstname" className="sr-only">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="min-w-0">
+                <label
+                  htmlFor="register-firstname"
+                  className="block text-[11px] font-['Poppins'] font-bold uppercase tracking-wider text-slate-700 dark:text-[#F4E8D2]/80 mb-1"
+                >
                   First Name
                 </label>
-                <input
-                  id="register-firstname"
-                  type="text"
-                  autoComplete="given-name"
-                  required
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="First Name"
-                  className="w-full min-w-0 min-h-[44px] bg-transparent pr-7 py-2 text-base sm:text-[15px] text-white placeholder-white/65 focus:outline-none"
-                />
-                <div className="absolute inset-y-0 right-0 flex items-center pointer-events-none text-white/75">
-                  <User className="w-4 h-4" aria-hidden="true" />
+                <div className="relative">
+                  <User className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-[#F4E8D2]/50 pointer-events-none" aria-hidden="true" />
+                  <input
+                    id="register-firstname"
+                    type="text"
+                    autoComplete="given-name"
+                    required
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    placeholder="First"
+                    className="w-full min-w-0 min-h-[44px] pl-9 pr-3 py-2 rounded-xl bg-white/80 dark:bg-white/[0.06] border border-slate-900/15 dark:border-white/15 focus:border-[#E67A3A] dark:focus:border-[#FF9E64] focus:outline-none focus:ring-2 focus:ring-[#E67A3A]/20 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-white/40 transition-colors"
+                  />
                 </div>
               </div>
 
-              <div className="relative border-b border-white/45 focus-within:border-[#FF6A00] transition-colors min-w-0">
-                <label htmlFor="register-lastname" className="sr-only">
+              <div className="min-w-0">
+                <label
+                  htmlFor="register-lastname"
+                  className="block text-[11px] font-['Poppins'] font-bold uppercase tracking-wider text-slate-700 dark:text-[#F4E8D2]/80 mb-1"
+                >
                   Last Name
                 </label>
                 <input
@@ -293,105 +302,118 @@ export const Register: React.FC = () => {
                   autoComplete="family-name"
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
-                  placeholder="Last Name"
-                  className="w-full min-w-0 min-h-[44px] bg-transparent pr-2 py-2 text-base sm:text-[15px] text-white placeholder-white/65 focus:outline-none"
+                  placeholder="Last"
+                  className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl bg-white/80 dark:bg-white/[0.06] border border-slate-900/15 dark:border-white/15 focus:border-[#E67A3A] dark:focus:border-[#FF9E64] focus:outline-none focus:ring-2 focus:ring-[#E67A3A]/20 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-white/40 transition-colors"
                 />
               </div>
             </div>
 
-            {/* Phone (Optional) Underline Input */}
-            <div className="relative border-b border-white/45 focus-within:border-[#FF6A00] transition-colors">
-              <label htmlFor="register-phone" className="sr-only">
+            {/* Phone (Optional) */}
+            <div>
+              <label
+                htmlFor="register-phone"
+                className="block text-[11px] font-['Poppins'] font-bold uppercase tracking-wider text-slate-700 dark:text-[#F4E8D2]/80 mb-1"
+              >
                 Phone Number (Optional)
               </label>
-              <input
-                id="register-phone"
-                type="tel"
-                autoComplete="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="Phone (Optional)"
-                className="w-full min-h-[44px] bg-transparent pr-10 py-2 text-base sm:text-[15px] text-white placeholder-white/65 focus:outline-none"
-              />
-              <div className="absolute inset-y-0 right-0 flex items-center pointer-events-none text-white/75">
-                <Phone className="w-4 h-4" aria-hidden="true" />
+              <div className="relative">
+                <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-[#F4E8D2]/50 pointer-events-none" aria-hidden="true" />
+                <input
+                  id="register-phone"
+                  type="tel"
+                  autoComplete="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+254 700 000 000"
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl bg-white/80 dark:bg-white/[0.06] border border-slate-900/15 dark:border-white/15 focus:border-[#E67A3A] dark:focus:border-[#FF9E64] focus:outline-none focus:ring-2 focus:ring-[#E67A3A]/20 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-white/40 transition-colors"
+                />
               </div>
             </div>
 
-            {/* Password Underline Input */}
-            <div className="relative border-b border-white/45 focus-within:border-[#FF6A00] transition-colors">
-              <label htmlFor="register-password" className="sr-only">
-                Password
-              </label>
-              <input
-                id="register-password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Password"
-                className="w-full min-h-[44px] bg-transparent pr-11 py-2 text-base sm:text-[15px] text-white placeholder-white/65 focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute inset-y-0 right-0 min-w-[40px] flex items-center justify-end text-white/75 hover:text-[#FF9E64] transition-colors cursor-pointer focus:outline-none"
-              >
-                {showPassword ? (
-                  <EyeOff className="w-4 h-4" aria-hidden="true" />
-                ) : (
-                  <Lock className="w-4 h-4" aria-hidden="true" />
-                )}
-              </button>
-            </div>
+            {/* Password & Confirm Password */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="register-password"
+                  className="block text-[11px] font-['Poppins'] font-bold uppercase tracking-wider text-slate-700 dark:text-[#F4E8D2]/80 mb-1"
+                >
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-[#F4E8D2]/50 pointer-events-none" aria-hidden="true" />
+                  <input
+                    id="register-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Min 6 chars"
+                    className="w-full min-h-[44px] pl-9 pr-10 py-2 rounded-xl bg-white/80 dark:bg-white/[0.06] border border-slate-900/15 dark:border-white/15 focus:border-[#E67A3A] dark:focus:border-[#FF9E64] focus:outline-none focus:ring-2 focus:ring-[#E67A3A]/20 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-white/40 transition-colors"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute inset-y-0 right-0 px-3 flex items-center justify-center text-slate-500 dark:text-[#F4E8D2]/60 hover:text-[#E67A3A] dark:hover:text-[#FF9E64] transition-colors cursor-pointer focus:outline-none"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
 
-            {/* Confirm Password Underline Input */}
-            <div className="relative border-b border-white/45 focus-within:border-[#FF6A00] transition-colors">
-              <label htmlFor="register-confirm-password" className="sr-only">
-                Confirm Password
-              </label>
-              <input
-                id="register-confirm-password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                required
-                minLength={6}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Confirm Password"
-                className="w-full min-h-[44px] bg-transparent pr-10 py-2 text-base sm:text-[15px] text-white placeholder-white/65 focus:outline-none"
-              />
-              <div className="absolute inset-y-0 right-0 flex items-center pointer-events-none text-white/75">
-                <Lock className="w-4 h-4" aria-hidden="true" />
+              <div>
+                <label
+                  htmlFor="register-confirm-password"
+                  className="block text-[11px] font-['Poppins'] font-bold uppercase tracking-wider text-slate-700 dark:text-[#F4E8D2]/80 mb-1"
+                >
+                  Confirm Password
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-[#F4E8D2]/50 pointer-events-none" aria-hidden="true" />
+                  <input
+                    id="register-confirm-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    required
+                    minLength={6}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Repeat password"
+                    className="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl bg-white/80 dark:bg-white/[0.06] border border-slate-900/15 dark:border-white/15 focus:border-[#E67A3A] dark:focus:border-[#FF9E64] focus:outline-none focus:ring-2 focus:ring-[#E67A3A]/20 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-white/40 transition-colors"
+                  />
+                </div>
               </div>
             </div>
 
             {/* Terms Checkbox */}
-            <div className="flex items-start gap-2.5 pt-2 text-xs leading-relaxed text-white/80">
+            <div className="flex items-start gap-2.5 pt-1 text-xs leading-relaxed text-slate-600 dark:text-[#F4E8D2]/80">
               <input
                 id="register-terms"
                 type="checkbox"
                 checked={agreedToTerms}
                 onChange={(e) => setAgreedToTerms(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded-sm cursor-pointer shrink-0 accent-[#FF6A00]"
+                className="mt-0.5 w-4 h-4 rounded cursor-pointer shrink-0 accent-[#E67A3A]"
               />
               <label htmlFor="register-terms" className="cursor-pointer select-none">
-                I Agree To{' '}
+                I agree to the{' '}
                 <button
                   type="button"
                   onClick={() => setShowTermsModal(true)}
-                  className="font-semibold text-white hover:text-[#FF9E64] underline underline-offset-2 cursor-pointer"
+                  className="font-semibold text-[#D85A17] dark:text-[#FF9E64] hover:underline underline-offset-2 cursor-pointer"
                 >
                   Terms
                 </button>{' '}
-                And{' '}
+                and{' '}
                 <button
                   type="button"
                   onClick={() => setShowTermsModal(true)}
-                  className="font-semibold text-white hover:text-[#FF9E64] underline underline-offset-2 cursor-pointer"
+                  className="font-semibold text-[#D85A17] dark:text-[#FF9E64] hover:underline underline-offset-2 cursor-pointer"
                 >
                   Privacy Policy
                 </button>
@@ -401,53 +423,53 @@ export const Register: React.FC = () => {
             <CaptchaField
               onTokenChange={setCaptchaToken}
               resetSignal={captchaResetSignal}
-              forceTheme="dark"
             />
 
-            {/* Bottom Action Row: Outlined Glass Pill + Sign In Link */}
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-3">
-              <button
-                type="submit"
-                disabled={loading || (isCaptchaConfigured && !captchaToken)}
-                className="min-h-[44px] px-7 rounded-full border border-white/75 hover:border-[#FF6A00] hover:bg-[#FF6A00] text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-all active:scale-[0.985] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9E64] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-              >
-                {loading ? (
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <>
-                    <span>Sign Up</span>
-                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                  </>
-                )}
-              </button>
+            {/* Primary Orange CTA */}
+            <button
+              type="submit"
+              disabled={loading || (isCaptchaConfigured && !captchaToken)}
+              className="w-full min-h-[48px] px-6 py-3 rounded-xl font-['Poppins'] font-bold text-sm uppercase tracking-wider bg-gradient-to-r from-[#E67A3A] to-[#FF6A00] hover:from-[#FF6A00] hover:to-[#ff8524] text-white shadow-lg shadow-[#E67A3A]/25 hover:shadow-[#FF6A00]/40 transition-all active:scale-[0.985] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E67A3A] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2"
+            >
+              {loading ? (
+                <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+              ) : (
+                <>
+                  <span>Create Account</span>
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </>
+              )}
+            </button>
 
+            <p className="text-center text-xs sm:text-sm text-slate-600 dark:text-[#F4E8D2]/75 pt-0.5">
+              Already have an account?{' '}
               <Link
                 to="/login"
-                className="min-h-[36px] inline-flex items-center text-xs sm:text-sm text-white/85 hover:text-[#FF9E64] underline underline-offset-4 transition-colors whitespace-nowrap"
+                className="font-semibold text-[#D85A17] dark:text-[#FF9E64] hover:underline underline-offset-4 transition-colors"
               >
-                Have An Account?
+                Sign in
               </Link>
-            </div>
+            </p>
           </form>
         )}
       </AuthSpotlightShell>
 
       {/* Terms & Privacy Info Modal */}
       {showTermsModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0D1A26] border border-white/15 rounded-2xl max-w-lg w-full p-6 text-white max-h-[80vh] overflow-y-auto shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-4">
-              <h3 className="font-bold text-lg">Terms &amp; Privacy</h3>
+        <div className="fixed inset-0 z-50 bg-[#08121B]/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white/95 dark:bg-[#08121B]/95 backdrop-blur-2xl border border-slate-200 dark:border-white/20 rounded-3xl max-w-lg w-full p-6 text-slate-900 dark:text-white max-h-[80vh] overflow-y-auto shadow-[0_24px_70px_rgba(0,0,0,0.45)]">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-white/15 mb-4">
+              <h3 className="font-['Poppins'] font-bold text-lg">Terms &amp; Privacy</h3>
               <button
                 type="button"
                 onClick={() => setShowTermsModal(false)}
                 aria-label="Close terms modal"
-                className="w-10 h-10 rounded-full flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="w-10 h-10 rounded-full bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/20 flex items-center justify-center text-slate-700 dark:text-white/80 hover:text-white hover:bg-[#E67A3A] hover:border-[#E67A3A] transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="space-y-3 text-xs sm:text-sm text-white/80 leading-relaxed">
+            <div className="space-y-3 text-xs sm:text-sm text-slate-700 dark:text-[#F4E8D2]/85 leading-relaxed">
               <p>
                 <strong>Welcome to Certified Adventures.</strong> By registering an account, you gain
                 access to booking luxury safaris, community events, road trips, and personalized
@@ -463,14 +485,14 @@ export const Register: React.FC = () => {
                 confidentiality of your account password and all activities under your profile.
               </p>
             </div>
-            <div className="mt-6 pt-4 border-t border-white/10 flex justify-end">
+            <div className="mt-6 pt-4 border-t border-slate-200 dark:border-white/15 flex justify-end">
               <button
                 type="button"
                 onClick={() => {
                   setAgreedToTerms(true);
                   setShowTermsModal(false);
                 }}
-                className="px-6 min-h-[44px] rounded-full bg-[#FF6A00] hover:bg-[#E67A3A] text-white font-bold text-xs uppercase tracking-wider cursor-pointer transition-colors"
+                className="px-6 min-h-[44px] rounded-xl bg-gradient-to-r from-[#E67A3A] to-[#FF6A00] hover:from-[#FF6A00] hover:to-[#ff8524] text-white font-['Poppins'] font-bold text-xs uppercase tracking-wider cursor-pointer transition-all shadow-lg shadow-[#E67A3A]/25"
               >
                 Accept &amp; Close
               </button>

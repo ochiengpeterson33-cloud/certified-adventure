@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   LayoutDashboard, Image as ImageIcon, Map, Compass, MapPin, 
-  Camera, MessageSquare, FileText, Calendar, FolderOpen, 
-  Settings, Users, ShoppingBag, Mail, LogOut, Menu, X, ExternalLink, ShieldCheck, Vote
+  Camera, MessageSquare, FileText, Calendar, FolderOpen, Bus,
+  Settings, Users, ShoppingBag, Mail, LogOut, Menu, X, ExternalLink, ShieldCheck, Vote, Eye
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import officialLogo from '../assets/images/certified_logo_1785596043136.png';
@@ -16,6 +16,7 @@ export function AdminLayout() {
 
   const navItems = [
     { name: 'Dashboard', path: '/admin', icon: LayoutDashboard },
+    { name: 'Homepage Visibility', path: '/admin/visibility', icon: Eye },
     { name: 'Hero Section', path: '/admin/hero', icon: ImageIcon },
     { name: 'Destinations', path: '/admin/destinations', icon: MapPin },
     { name: 'Travel Packages', path: '/admin/packages', icon: Compass },
@@ -25,6 +26,7 @@ export function AdminLayout() {
     { name: 'Testimonials', path: '/admin/testimonials', icon: MessageSquare },
     { name: 'Blog', path: '/admin/blog', icon: FileText },
     { name: 'Events', path: '/admin/events', icon: Calendar },
+    { name: 'Event Buses & Seats', path: '/admin/event-buses', icon: Bus },
     { name: 'Media Library', path: '/admin/media', icon: FolderOpen },
     { name: 'Users', path: '/admin/users', icon: Users },
     { name: 'Bookings', path: '/admin/bookings', icon: ShoppingBag },

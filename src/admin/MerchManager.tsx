@@ -5,6 +5,8 @@ import { useDropzone } from 'react-dropzone';
 import { Image as ImageIcon, Upload, Trash2, Plus, Save, X, ShoppingCart } from 'lucide-react';
 import { invalidateServerCache } from '../hooks/useSupabaseData';
 import { optimizeImageForUpload } from '../lib/imageOptimizer';
+import { SectionGlassAppearanceCard } from './SectionGlassAppearanceCard';
+import merchBgDefault from '../assets/images/merch_bg_kenya_1795794086467.jpg';
 
 interface MerchItem {
   id: string;
@@ -152,11 +154,23 @@ export function MerchManager() {
         </div>
         <button 
           onClick={handleCreateNew}
-          className="bg-[#E67A3A] hover:bg-[#c9662d] text-white px-4 py-2.5 rounded-xl font-medium text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer w-full sm:w-auto justify-center"
+          className="bg-[#FF6A00] hover:bg-[#e65c00] text-white px-4 py-2.5 rounded-xl font-medium text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer w-full sm:w-auto justify-center"
         >
           <Plus size={18} />
           <span>Add Merch</span>
         </button>
+      </div>
+
+      <div className="mb-8">
+        <SectionGlassAppearanceCard
+          slug="homepage-merch-theme"
+          title="Rep The Vibe Background Picture & Glassmorphism"
+          subtitle="Upload a custom background picture and tune frosted glass contrast behind the Merch Store."
+          previewKind="merch"
+          uploadPrefix="merch_section_bg"
+          defaultBgImage={merchBgDefault}
+          defaultOpen={true}
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
@@ -165,7 +179,7 @@ export function MerchManager() {
           {items.map((item) => (
             <div 
               key={item.id} 
-              className={`bg-white p-4 rounded-xl border-2 transition-colors ${editingItem?.id === item.id && !isCreating ? 'border-[#E67A3A]' : 'border-gray-200'} flex gap-4 cursor-pointer relative group`}
+              className={`bg-white p-4 rounded-xl border-2 transition-colors ${editingItem?.id === item.id && !isCreating ? 'border-black' : 'border-gray-200'} flex gap-4 cursor-pointer relative group`}
               onClick={() => {
                 setEditingItem(item);
                 setIsCreating(false);
@@ -188,7 +202,7 @@ export function MerchManager() {
                     {item.is_active ? 'Active' : 'Inactive'}
                   </span>
                 </div>
-                <p className="text-sm font-semibold text-[#E67A3A] mt-1">{item.price}</p>
+                <p className="text-sm font-semibold text-black mt-1">{item.price}</p>
               </div>
 
               <button
@@ -229,7 +243,7 @@ export function MerchManager() {
                 <div 
                   {...getRootProps()} 
                   className={`relative aspect-square md:aspect-video rounded-lg overflow-hidden border-2 border-dashed cursor-pointer transition-colors group ${
-                    isDragActive ? 'border-[#E67A3A] bg-[#E67A3A]/5' : 'border-gray-300 bg-gray-50 hover:border-[#E67A3A]'
+                    isDragActive ? 'border-black bg-neutral-100' : 'border-gray-300 bg-gray-50 hover:border-black'
                   }`}
                 >
                   <input {...getInputProps()} />
@@ -251,7 +265,7 @@ export function MerchManager() {
 
                   {isUploading && (
                     <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
-                      <div className="animate-spin w-8 h-8 border-4 border-[#E67A3A] border-t-transparent rounded-full"></div>
+                      <div className="animate-spin w-8 h-8 border-4 border-black border-t-transparent rounded-full"></div>
                     </div>
                   )}
                 </div>
@@ -263,7 +277,7 @@ export function MerchManager() {
                   type="text"
                   value={editingItem.name}
                   onChange={(e) => setEditingItem({...editingItem, name: e.target.value})}
-                  className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none"
+                  className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none"
                 />
               </div>
 
@@ -273,7 +287,7 @@ export function MerchManager() {
                   type="text"
                   value={editingItem.price}
                   onChange={(e) => setEditingItem({...editingItem, price: e.target.value})}
-                  className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none"
+                  className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none"
                 />
               </div>
 
@@ -283,7 +297,7 @@ export function MerchManager() {
                   id="isActive"
                   checked={editingItem.is_active}
                   onChange={(e) => setEditingItem({...editingItem, is_active: e.target.checked})}
-                  className="w-4 h-4 text-[#E67A3A] rounded focus:ring-[#E67A3A]"
+                  className="w-4 h-4 accent-black rounded focus:ring-black"
                 />
                 <label htmlFor="isActive" className="text-sm font-medium text-gray-700">Set as active</label>
               </div>
@@ -301,7 +315,7 @@ export function MerchManager() {
                 <button 
                   onClick={handleSave}
                   disabled={isUploading}
-                  className="px-4 py-2 text-sm font-medium text-white bg-[#E67A3A] hover:bg-[#c9662d] rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+                  className="px-4 py-2 text-sm font-medium text-white bg-black hover:bg-neutral-800 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
                 >
                   <Save size={16} /> {isCreating ? 'Create Merch' : 'Save Changes'}
                 </button>

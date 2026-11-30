@@ -91,14 +91,14 @@ export function UsersManager() {
               placeholder="Search users..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/20 focus:border-[#FF6A00]"
+              className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black/20 focus:border-black"
             />
           </div>
         </div>
 
         {isLoading ? (
           <div className="p-12 text-center">
-            <Loader2 className="w-8 h-8 text-[#FF6A00] animate-spin mx-auto mb-4" />
+            <Loader2 className="w-8 h-8 text-black animate-spin mx-auto mb-4" />
             <p className="text-gray-500">Loading users...</p>
           </div>
         ) : (
@@ -139,7 +139,7 @@ export function UsersManager() {
                     <td className="p-4">
                       <div className="flex items-center gap-2">
                         {user.role === 'Super Admin' || user.role === 'Admin' ? (
-                          <ShieldCheck className="w-4 h-4 text-[#FF6A00]" />
+                          <ShieldCheck className="w-4 h-4 text-black" />
                         ) : (
                           <Shield className="w-4 h-4 text-gray-400" />
                         )}
@@ -147,14 +147,14 @@ export function UsersManager() {
                           value={user.role || 'Viewer'}
                           onChange={(e) => handleRoleChange(user.id, e.target.value)}
                           disabled={updatingId === user.id}
-                          className="bg-gray-50 border border-gray-200 text-gray-700 text-sm rounded-lg focus:ring-[#FF6A00] focus:border-[#FF6A00] block w-full p-2"
+                          className="bg-gray-50 border border-gray-200 text-gray-700 text-sm rounded-lg focus:ring-black focus:border-black block w-full p-2"
                         >
                           {roles.map(role => (
                             <option key={role} value={role}>{role}</option>
                           ))}
                         </select>
                         {updatingId === user.id && (
-                          <Loader2 className="w-4 h-4 text-[#FF6A00] animate-spin" />
+                          <Loader2 className="w-4 h-4 text-black animate-spin" />
                         )}
                       </div>
                     </td>

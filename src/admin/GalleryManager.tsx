@@ -5,6 +5,8 @@ import { useDropzone, DropzoneOptions } from 'react-dropzone';
 import { Image as ImageIcon, Upload, Trash2, Plus, Save, X } from 'lucide-react';
 import { invalidateServerCache } from '../hooks/useSupabaseData';
 import { optimizeImageForUpload } from '../lib/imageOptimizer';
+import { SectionGlassAppearanceCard } from './SectionGlassAppearanceCard';
+import galleryBgDefault from '../assets/images/gallery_bg_festival_1795793071102.jpg';
 
 interface GalleryItem {
   id: string;
@@ -133,11 +135,23 @@ export function GalleryManager() {
         </div>
         <button 
           onClick={handleCreateNew}
-          className="bg-[#E67A3A] hover:bg-[#c9662d] text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors w-full sm:w-auto justify-center"
+          className="bg-[#FF6A00] hover:bg-[#e65c00] text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors w-full sm:w-auto justify-center cursor-pointer"
         >
           <Plus size={18} />
           <span>Add New Image</span>
         </button>
+      </div>
+
+      <div className="mb-8">
+        <SectionGlassAppearanceCard
+          slug="homepage-gallery-theme"
+          title="Event Gallery Background Picture & Glassmorphism"
+          subtitle="Upload a custom background picture and tune frosted glass contrast behind the public Event Gallery."
+          previewKind="gallery"
+          uploadPrefix="gallery_section_bg"
+          defaultBgImage={galleryBgDefault}
+          defaultOpen={true}
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -148,7 +162,7 @@ export function GalleryManager() {
               <div 
                 key={item.id} 
                 className={`group relative aspect-square bg-white rounded-xl border-2 overflow-hidden transition-all cursor-pointer ${
-                  editingItem?.id === item.id ? 'border-[#E67A3A] ring-2 ring-[#E67A3A]/20' : 'border-gray-200 hover:border-gray-300'
+                  editingItem?.id === item.id ? 'border-black ring-2 ring-black/20' : 'border-gray-200 hover:border-gray-300'
                 }`}
                 onClick={() => {
                   setIsCreating(false);
@@ -207,7 +221,7 @@ export function GalleryManager() {
                   <div 
                     {...getRootProps()} 
                     className={`relative aspect-square rounded-xl overflow-hidden border-2 border-dashed cursor-pointer transition-colors group ${
-                      isDragActive ? 'border-[#E67A3A] bg-[#E67A3A]/5' : 'border-gray-300 bg-gray-50 hover:border-[#E67A3A]'
+                      isDragActive ? 'border-black bg-neutral-100' : 'border-gray-300 bg-gray-50 hover:border-black'
                     }`}
                   >
                     <input {...getInputProps()} />
@@ -222,7 +236,7 @@ export function GalleryManager() {
                       </>
                     ) : (
                       <div className="flex flex-col items-center justify-center h-full text-gray-500 p-6 text-center">
-                        <Upload size={32} className="mb-3 text-gray-400 group-hover:text-[#E67A3A] transition-colors" />
+                        <Upload size={32} className="mb-3 text-gray-400 group-hover:text-black transition-colors" />
                         <span className="text-sm font-medium text-gray-700">Click or drag image here</span>
                         <span className="text-xs text-gray-400 mt-1">PNG, JPG up to 10MB</span>
                       </div>
@@ -230,7 +244,7 @@ export function GalleryManager() {
                     {isUploading && (
                       <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center">
                         <div className="flex flex-col items-center">
-                          <div className="animate-spin w-8 h-8 border-4 border-[#E67A3A] border-t-transparent rounded-full mb-2"></div>
+                          <div className="animate-spin w-8 h-8 border-4 border-black border-t-transparent rounded-full mb-2"></div>
                           <span className="text-sm font-medium text-gray-700">Uploading...</span>
                         </div>
                       </div>
@@ -245,7 +259,7 @@ export function GalleryManager() {
                     value={editingItem.title || ''}
                     onChange={(e) => setEditingItem({...editingItem, title: e.target.value})}
                     placeholder="E.g., Sunset at Maasai Mara"
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm transition-shadow"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm transition-shadow"
                   />
                 </div>
                 
@@ -255,7 +269,7 @@ export function GalleryManager() {
                     type="number"
                     value={editingItem.display_order}
                     onChange={(e) => setEditingItem({...editingItem, display_order: parseInt(e.target.value) || 0})}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm transition-shadow"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm transition-shadow"
                   />
                   <p className="text-xs text-gray-500 mt-1">Lower numbers appear first.</p>
                 </div>
@@ -270,7 +284,7 @@ export function GalleryManager() {
                   <button 
                     onClick={handleSave}
                     disabled={!editingItem.image_url || isUploading}
-                    className="px-5 py-2.5 text-sm font-medium text-white bg-[#E67A3A] hover:bg-[#c9662d] disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2 shadow-sm"
+                    className="px-5 py-2.5 text-sm font-medium text-white bg-black hover:bg-neutral-800 disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2 shadow-sm"
                   >
                     <Save size={16} /> {isCreating ? 'Create' : 'Save'}
                   </button>

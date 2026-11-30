@@ -374,6 +374,343 @@ export function useHomepageExperiences() {
   });
 }
 
+export interface SectionAppearanceConfig extends Partial<ExperiencesGlassConfig> {
+  section_bg_type?: 'none' | 'image';
+  section_bg_image?: string;
+}
+
+async function fetchCategoryJsonBySlug(slug: string): Promise<SectionAppearanceConfig> {
+  const proxied = await fetchFromCmsProxy<any[]>(slug);
+  const row = proxied ? proxied[0] : null;
+  if (row?.description) {
+    try {
+      const parsed = JSON.parse(row.description);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  const { data, error } = await supabase
+    .from('categories')
+    .select('description')
+    .eq('slug', slug)
+    .maybeSingle();
+  if (error && error.code !== 'PGRST116') throw error;
+  if (data?.description) {
+    try {
+      const parsed = JSON.parse(data.description);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+export function usePollsTheme() {
+  return useQuery<SectionAppearanceConfig>({
+    queryKey: ['homepage-polls-theme'],
+    queryFn: () => fetchCategoryJsonBySlug('homepage-polls-theme'),
+    staleTime: CMS_STALE_TIME,
+    gcTime: CMS_GC_TIME,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useEventsTheme() {
+  return useQuery<SectionAppearanceConfig>({
+    queryKey: ['homepage-events-theme'],
+    queryFn: () => fetchCategoryJsonBySlug('homepage-events-theme'),
+    staleTime: CMS_STALE_TIME,
+    gcTime: CMS_GC_TIME,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useAboutTheme() {
+  return useQuery<SectionAppearanceConfig>({
+    queryKey: ['homepage-about-theme'],
+    queryFn: () => fetchCategoryJsonBySlug('homepage-about-theme'),
+    staleTime: CMS_STALE_TIME,
+    gcTime: CMS_GC_TIME,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useGalleryTheme() {
+  return useQuery<SectionAppearanceConfig>({
+    queryKey: ['homepage-gallery-theme'],
+    queryFn: () => fetchCategoryJsonBySlug('homepage-gallery-theme'),
+    staleTime: CMS_STALE_TIME,
+    gcTime: CMS_GC_TIME,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useMerchTheme() {
+  return useQuery<SectionAppearanceConfig>({
+    queryKey: ['homepage-merch-theme'],
+    queryFn: () => fetchCategoryJsonBySlug('homepage-merch-theme'),
+    staleTime: CMS_STALE_TIME,
+    gcTime: CMS_GC_TIME,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export type HomepageSectionId =
+  | 'hero'
+  | 'voting'
+  | 'experiences'
+  | 'packages'
+  | 'about'
+  | 'events'
+  | 'merch'
+  | 'gallery'
+  | 'testimonials'
+  | 'contact';
+
+export interface HomepageSectionConfig {
+  id: HomepageSectionId;
+  visible: boolean;
+}
+
+export const HOMEPAGE_SECTIONS_META: {
+  id: HomepageSectionId;
+  label: string;
+  anchor: string;
+  description: string;
+}[] = [
+  { id: 'hero', label: 'Hero Banner', anchor: '#home', description: 'Main landing hero and booking CTA.' },
+  { id: 'voting', label: 'Community Voting & Awards', anchor: '#culture-updates', description: 'Interactive Vuka Mwaka Awards voting polls.' },
+  { id: 'experiences', label: 'Explore Our Experiences', anchor: '#experiences', description: 'Frosted glass adventure and charter cards.' },
+  { id: 'packages', label: 'Adventures & Travel Packages', anchor: '#packages', description: 'Curated safari and group travel packages.' },
+  { id: 'about', label: 'Why Choose Us', anchor: '#about', description: 'Brand story, photo collage, and highlights.' },
+  { id: 'events', label: 'Live Events', anchor: '#events', description: 'Upcoming events with countdowns and tickets.' },
+  { id: 'merch', label: 'Merch Store', anchor: '#merch', description: 'Certified Adventures apparel and merchandise.' },
+  { id: 'gallery', label: 'Photo Gallery', anchor: '#gallery', description: 'Masonry photo gallery with lightbox viewer.' },
+  { id: 'testimonials', label: 'Guest Testimonials', anchor: '#testimonials', description: 'Verified traveler reviews carousel.' },
+  { id: 'contact', label: 'Contact & Newsletter', anchor: '#contact', description: 'Newsletter signup and contact callout.' },
+];
+
+export const DEFAULT_HOMEPAGE_LAYOUT: HomepageSectionConfig[] = HOMEPAGE_SECTIONS_META.map((item) => ({
+  id: item.id,
+  visible: true,
+}));
+
+export function parseHomepageLayoutConfig(raw: unknown): HomepageSectionConfig[] {
+  const validIds = new Set<HomepageSectionId>(HOMEPAGE_SECTIONS_META.map((m) => m.id));
+  if (!Array.isArray(raw)) {
+    return DEFAULT_HOMEPAGE_LAYOUT.map((s) => ({ ...s }));
+  }
+
+  const seen = new Set<HomepageSectionId>();
+  const result: HomepageSectionConfig[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const id = (item as any).id as HomepageSectionId;
+    if (validIds.has(id) && !seen.has(id)) {
+      seen.add(id);
+      result.push({ id, visible: (item as any).visible !== false });
+    }
+  }
+  for (const def of DEFAULT_HOMEPAGE_LAYOUT) {
+    if (!seen.has(def.id)) {
+      result.push({ ...def });
+    }
+  }
+  return result;
+}
+
+export function useHomepageLayout() {
+  return useQuery<HomepageSectionConfig[]>({
+    queryKey: ['homepage-layout'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('categories')
+        .select('description')
+        .eq('slug', 'homepage-layout')
+        .maybeSingle();
+      if (error && error.code !== 'PGRST116') throw error;
+      if (data?.description) {
+        try {
+          return parseHomepageLayoutConfig(JSON.parse(data.description));
+        } catch {
+          return DEFAULT_HOMEPAGE_LAYOUT.map((s) => ({ ...s }));
+        }
+      }
+      return DEFAULT_HOMEPAGE_LAYOUT.map((s) => ({ ...s }));
+    },
+    staleTime: CMS_STALE_TIME,
+    gcTime: CMS_GC_TIME,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export type HomepageSectionKey =
+  | 'hero'
+  | 'polls'
+  | 'experiences'
+  | 'packages'
+  | 'destinations'
+  | 'road_trips'
+  | 'why_choose_us'
+  | 'events'
+  | 'merch'
+  | 'gallery'
+  | 'testimonials'
+  | 'blog'
+  | 'faqs'
+  | 'contact'
+  | 'footer';
+
+export type HomepageExperienceKey =
+  | 'nganya'
+  | 'roadtrips'
+  | 'weddings'
+  | 'safari'
+  | 'coaster'
+  | 'private';
+
+export interface HomepageVisibilityConfig {
+  sections: Record<HomepageSectionKey, boolean>;
+  experience_cards: Record<HomepageExperienceKey, boolean>;
+  updated_at?: string;
+}
+
+export const DEFAULT_HOMEPAGE_VISIBILITY: HomepageVisibilityConfig = {
+  sections: {
+    hero: true,
+    polls: true,
+    experiences: true,
+    packages: true,
+    destinations: false,
+    road_trips: false,
+    why_choose_us: true,
+    events: true,
+    merch: true,
+    gallery: true,
+    testimonials: true,
+    blog: false,
+    faqs: false,
+    contact: true,
+    footer: true,
+  },
+  experience_cards: {
+    nganya: true,
+    roadtrips: true,
+    weddings: true,
+    safari: true,
+    coaster: true,
+    private: true,
+  },
+};
+
+export function parseHomepageVisibilityConfig(
+  raw?: string | Record<string, any> | null
+): HomepageVisibilityConfig {
+  const fallback: HomepageVisibilityConfig = {
+    sections: { ...DEFAULT_HOMEPAGE_VISIBILITY.sections },
+    experience_cards: { ...DEFAULT_HOMEPAGE_VISIBILITY.experience_cards },
+  };
+  if (!raw) return fallback;
+
+  let parsed: any = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return fallback;
+    }
+  }
+  if (!parsed || typeof parsed !== 'object') return fallback;
+
+  const sections = { ...fallback.sections };
+  if (parsed.sections && typeof parsed.sections === 'object') {
+    (Object.keys(sections) as HomepageSectionKey[]).forEach((key) => {
+      if (typeof parsed.sections[key] === 'boolean') {
+        sections[key] = parsed.sections[key];
+      }
+    });
+  }
+
+  const experience_cards = { ...fallback.experience_cards };
+  if (parsed.experience_cards && typeof parsed.experience_cards === 'object') {
+    (Object.keys(experience_cards) as HomepageExperienceKey[]).forEach((key) => {
+      if (typeof parsed.experience_cards[key] === 'boolean') {
+        experience_cards[key] = parsed.experience_cards[key];
+      }
+    });
+  }
+
+  return {
+    sections,
+    experience_cards,
+    updated_at: typeof parsed.updated_at === 'string' ? parsed.updated_at : undefined,
+  };
+}
+
+const VISIBILITY_BROADCAST_CHANNEL = 'ca-homepage-visibility-sync';
+
+export function broadcastHomepageVisibilityUpdate(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const bc = new BroadcastChannel(VISIBILITY_BROADCAST_CHANNEL);
+      bc.postMessage({ event: 'visibility_updated' });
+      bc.close();
+    }
+  } catch {
+    // Ignore if BroadcastChannel is unavailable
+  }
+}
+
+export function useHomepageVisibility() {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
+    let bc: BroadcastChannel | null = null;
+    try {
+      bc = new BroadcastChannel(VISIBILITY_BROADCAST_CHANNEL);
+      bc.onmessage = (ev) => {
+        if (ev?.data?.event === 'visibility_updated') {
+          queryClient.invalidateQueries({ queryKey: ['homepage-visibility'] });
+        }
+      };
+    } catch {
+      // Ignore
+    }
+    return () => {
+      try {
+        bc?.close();
+      } catch {
+        // Ignore
+      }
+    };
+  }, [queryClient]);
+
+  return useQuery<HomepageVisibilityConfig>({
+    queryKey: ['homepage-visibility'],
+    queryFn: async () => {
+      const proxied = await fetchFromCmsProxy<any[]>('homepage-visibility');
+      const row = proxied ? proxied[0] : null;
+      if (row?.description) {
+        return parseHomepageVisibilityConfig(row.description);
+      }
+      const { data, error } = await supabase
+        .from('categories')
+        .select('description')
+        .eq('slug', 'homepage-visibility')
+        .maybeSingle();
+      if (error && error.code !== 'PGRST116') throw error;
+      return parseHomepageVisibilityConfig(data?.description);
+    },
+    staleTime: 1000 * 60 * 2,
+    gcTime: CMS_GC_TIME,
+    refetchOnWindowFocus: true,
+  });
+}
+
 export interface ExperiencesGlassConfig {
   glass_opacity: number;
   glass_blur: number;

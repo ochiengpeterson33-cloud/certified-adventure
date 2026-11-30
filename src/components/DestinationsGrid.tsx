@@ -34,19 +34,19 @@ export const DestinationsGrid: React.FC<DestinationsGridProps> = ({ onSelectDest
   if (combinedDestinations.length === 0) return null;
 
   return (
-    <section id="destinations" className="relative py-24 bg-[#08121B]">
+    <section id="destinations" className="relative py-12 sm:py-16 lg:py-20 bg-transparent transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 sm:mb-12 gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#12212F] border border-[#E67A3A]/40 text-[#E67A3A] text-xs font-bold uppercase tracking-widest mb-3">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#E67A3A] mb-2 flex items-center gap-2">
               <Compass className="w-3.5 h-3.5" />
               <span>Iconic Kenya Destinations</span>
-            </div>
-            <h2 className="font-['Poppins'] font-black text-3xl sm:text-4xl md:text-5xl text-[#F4E8D2] tracking-tight">
+            </p>
+            <h2 className="font-['Poppins'] font-black text-3xl sm:text-4xl md:text-5xl text-slate-900 dark:text-[#F4E8D2] tracking-tight">
               Explore Our <span className="text-gradient-orange">Featured Destinations</span>
             </h2>
           </div>
-          <p className="text-xs sm:text-sm text-[#F4E8D2]/70 max-w-md">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-[#F4E8D2]/70 max-w-md">
             From savannah grasslands and snow-capped peaks to pristine coral reefs. Click any destination to filter tailored packages.
           </p>
         </div>

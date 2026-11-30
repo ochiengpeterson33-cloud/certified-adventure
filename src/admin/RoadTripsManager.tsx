@@ -95,7 +95,7 @@ export function RoadTripsManager() {
         </div>
         <button 
           onClick={handleCreateNew}
-          className="bg-[#E67A3A] hover:bg-[#c9662d] text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors"
+          className="bg-black hover:bg-neutral-800 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors"
         >
           <Plus size={18} />
           <span>Add Road Trip</span>
@@ -108,7 +108,7 @@ export function RoadTripsManager() {
             <div 
               key={item.id} 
               className={`bg-white p-4 rounded-xl border-2 transition-all flex flex-col sm:flex-row gap-4 cursor-pointer ${
-                editingItem?.id === item.id ? 'border-[#E67A3A]' : 'border-gray-200 hover:border-gray-300'
+                editingItem?.id === item.id ? 'border-black' : 'border-gray-200 hover:border-gray-300'
               }`}
               onClick={() => {
                 setIsCreating(false);
@@ -128,12 +128,12 @@ export function RoadTripsManager() {
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="font-bold text-lg text-gray-900 truncate">{item.title}</h3>
                   {item.is_featured && (
-                    <span className="px-2 py-1 text-[10px] uppercase font-bold rounded-full flex-shrink-0 bg-yellow-100 text-yellow-800">
+                    <span className="px-2 py-1 text-[10px] uppercase font-bold rounded-full flex-shrink-0 bg-black text-white">
                       Featured
                     </span>
                   )}
                 </div>
-                <div className="font-medium text-[#E67A3A] mt-1">${item.price} • {item.duration_days} Days</div>
+                <div className="font-medium text-black mt-1">${item.price} • {item.duration_days} Days</div>
                 <p className="text-sm text-gray-500 line-clamp-2 mt-2">{item.description}</p>
               </div>
               <div className="sm:border-l sm:border-gray-100 sm:pl-4 flex sm:flex-col justify-end sm:justify-start gap-2 pt-4 sm:pt-0 border-t border-gray-100 sm:border-t-0 mt-4 sm:mt-0">
@@ -175,7 +175,7 @@ export function RoadTripsManager() {
                     type="text"
                     value={editingItem.title}
                     onChange={(e) => setEditingItem({...editingItem, title: e.target.value})}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
                 
@@ -186,7 +186,7 @@ export function RoadTripsManager() {
                       type="number"
                       value={editingItem.price}
                       onChange={(e) => setEditingItem({...editingItem, price: parseFloat(e.target.value) || 0})}
-                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                     />
                   </div>
                   <div>
@@ -195,7 +195,7 @@ export function RoadTripsManager() {
                       type="number"
                       value={editingItem.duration_days}
                       onChange={(e) => setEditingItem({...editingItem, duration_days: parseInt(e.target.value) || 1})}
-                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                     />
                   </div>
                 </div>
@@ -207,7 +207,7 @@ export function RoadTripsManager() {
                     value={editingItem.featured_image || ''}
                     onChange={(e) => setEditingItem({...editingItem, featured_image: e.target.value})}
                     placeholder="https://..."
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
 
@@ -216,7 +216,7 @@ export function RoadTripsManager() {
                   <textarea 
                     value={editingItem.description || ''}
                     onChange={(e) => setEditingItem({...editingItem, description: e.target.value})}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm h-32 resize-none"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm h-32 resize-none"
                   />
                 </div>
 
@@ -226,7 +226,7 @@ export function RoadTripsManager() {
                     id="isFeatured"
                     checked={editingItem.is_featured}
                     onChange={(e) => setEditingItem({...editingItem, is_featured: e.target.checked})}
-                    className="w-4 h-4 text-[#E67A3A] rounded border-gray-300 focus:ring-[#E67A3A]"
+                    className="w-4 h-4 accent-black rounded border-gray-300 focus:ring-black"
                   />
                   <label htmlFor="isFeatured" className="text-sm font-medium text-gray-700">Feature on homepage</label>
                 </div>
@@ -241,7 +241,7 @@ export function RoadTripsManager() {
                   <button 
                     onClick={handleSave}
                     disabled={!editingItem.title}
-                    className="px-5 py-2.5 text-sm font-medium text-white bg-[#E67A3A] hover:bg-[#c9662d] disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2 shadow-sm"
+                    className="px-5 py-2.5 text-sm font-medium text-white bg-black hover:bg-neutral-800 disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2 shadow-sm"
                   >
                     <Save size={16} /> Save
                   </button>

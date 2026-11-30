@@ -95,7 +95,7 @@ export function BlogManager() {
         </div>
         <button 
           onClick={handleCreateNew}
-          className="bg-[#E67A3A] hover:bg-[#c9662d] text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors"
+          className="bg-black hover:bg-neutral-800 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors"
         >
           <Plus size={18} />
           <span>Write Post</span>
@@ -108,7 +108,7 @@ export function BlogManager() {
             <div 
               key={item.id} 
               className={`bg-white p-4 rounded-xl border-2 transition-all flex flex-col sm:flex-row gap-4 cursor-pointer ${
-                editingItem?.id === item.id ? 'border-[#E67A3A]' : 'border-gray-200 hover:border-gray-300'
+                editingItem?.id === item.id ? 'border-black' : 'border-gray-200 hover:border-gray-300'
               }`}
               onClick={() => {
                 setIsCreating(false);
@@ -177,7 +177,7 @@ export function BlogManager() {
                     type="text"
                     value={editingItem.title}
                     onChange={(e) => setEditingItem({...editingItem, title: e.target.value})}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
                 
@@ -188,7 +188,7 @@ export function BlogManager() {
                     value={editingItem.featured_image || ''}
                     onChange={(e) => setEditingItem({...editingItem, featured_image: e.target.value})}
                     placeholder="https://..."
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
 
@@ -197,7 +197,7 @@ export function BlogManager() {
                   <textarea 
                     value={editingItem.excerpt || ''}
                     onChange={(e) => setEditingItem({...editingItem, excerpt: e.target.value})}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm h-20 resize-none"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm h-20 resize-none"
                   />
                 </div>
 
@@ -206,7 +206,7 @@ export function BlogManager() {
                   <textarea 
                     value={editingItem.content || ''}
                     onChange={(e) => setEditingItem({...editingItem, content: e.target.value})}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm h-48 resize-none font-mono"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm h-48 resize-none font-mono"
                     placeholder="You can use HTML here..."
                   />
                 </div>
@@ -217,7 +217,7 @@ export function BlogManager() {
                     id="isPublished"
                     checked={editingItem.published}
                     onChange={(e) => setEditingItem({...editingItem, published: e.target.checked})}
-                    className="w-4 h-4 text-[#E67A3A] rounded border-gray-300 focus:ring-[#E67A3A]"
+                    className="w-4 h-4 accent-black rounded border-gray-300 focus:ring-black"
                   />
                   <label htmlFor="isPublished" className="text-sm font-medium text-gray-700">Publish immediately</label>
                 </div>
@@ -232,7 +232,7 @@ export function BlogManager() {
                   <button 
                     onClick={handleSave}
                     disabled={!editingItem.title}
-                    className="px-5 py-2.5 text-sm font-medium text-white bg-[#E67A3A] hover:bg-[#c9662d] disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2 shadow-sm"
+                    className="px-5 py-2.5 text-sm font-medium text-white bg-black hover:bg-neutral-800 disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2 shadow-sm"
                   >
                     <Save size={16} /> Save
                   </button>

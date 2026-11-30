@@ -20,11 +20,11 @@ export const LoadingScreen: React.FC = () => {
         <motion.div
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.6, ease: 'easeInOut' } }}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#FAF9F6] text-slate-900 dark:bg-[#08121B] dark:text-[#F4E8D2] px-5 sm:px-6 overflow-hidden min-h-[100dvh]"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white text-black dark:bg-black dark:text-white px-5 sm:px-6 overflow-hidden min-h-[100dvh]"
         >
-          {/* Animated Background Mountain & Sun Glow */}
-          <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-25 dark:opacity-20">
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[260px] h-[260px] sm:w-[460px] sm:h-[460px] rounded-full bg-gradient-to-tr from-[#E67A3A] via-[#29492F] to-transparent blur-3xl animate-pulse" />
+          {/* Subtle Monochrome Glow */}
+          <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-15 dark:opacity-20">
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[260px] h-[260px] sm:w-[460px] sm:h-[460px] rounded-full bg-gradient-to-tr from-black/25 via-neutral-400/20 to-transparent dark:from-white/25 dark:via-white/10 dark:to-transparent blur-3xl animate-pulse" />
           </div>
 
           <motion.div
@@ -37,17 +37,17 @@ export const LoadingScreen: React.FC = () => {
             <Logo variant="large" darkText={isLight} className="mb-4 sm:mb-6" />
 
             {/* Centered progress indicator */}
-            <div className="w-36 sm:w-48 h-1 sm:h-1.5 bg-slate-200 dark:bg-[#12212F] rounded-full overflow-hidden mt-3 sm:mt-4 relative mx-auto">
+            <div className="w-36 sm:w-48 h-1 sm:h-1.5 bg-neutral-200 dark:bg-white/15 rounded-full overflow-hidden mt-3 sm:mt-4 relative mx-auto">
               <motion.div
                 initial={{ x: '-100%' }}
                 animate={{ x: '100%' }}
                 transition={{ repeat: Infinity, duration: 1.2, ease: 'easeInOut' }}
-                className="w-1/2 h-full bg-gradient-to-r from-[#29492F] via-[#E67A3A] to-[#FF6A00] dark:to-[#F4E8D2] rounded-full"
+                className="w-1/2 h-full bg-gradient-to-r from-neutral-500 via-black to-neutral-700 dark:from-neutral-400 dark:via-white dark:to-neutral-200 rounded-full"
               />
             </div>
 
             {/* Adventure Begins Here */}
-            <p className="text-[10px] sm:text-xs uppercase tracking-[0.22em] sm:tracking-[0.3em] text-slate-500 dark:text-[#F4E8D2]/60 mt-3 sm:mt-4 font-mono text-center">
+            <p className="text-[10px] sm:text-xs uppercase tracking-[0.22em] sm:tracking-[0.3em] text-neutral-500 dark:text-white/60 mt-3 sm:mt-4 font-mono text-center">
               Adventure Begins Here...
             </p>
           </motion.div>

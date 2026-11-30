@@ -1,32 +1,44 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronRight, ChevronLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { supabase } from '../lib/supabase';
 import { useHeroSlides, useHeroVideos } from '../hooks/useSupabaseData';
 
-export const Hero: React.FC<{ onOpenBookingModal: () => void }> = ({ onOpenBookingModal }) => {
+interface HeroProps {
+  onOpenBookingModal: () => void;
+  slideIndex?: number;
+  onSlideIndexChange?: (index: number) => void;
+}
+
+export const Hero: React.FC<HeroProps> = ({
+  onOpenBookingModal,
+  slideIndex,
+  onSlideIndexChange,
+}) => {
   const { data: dbSlides, isLoading: isSlidesLoading } = useHeroSlides();
   const { data: dbVideos, isLoading: isVideosLoading } = useHeroVideos();
-  const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
+  const [internalSlideIndex, setInternalSlideIndex] = useState(0);
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
-  
-  const slides = dbSlides && dbSlides.length > 0 ? dbSlides : [];
-  
-  
+
+  const isControlled = typeof slideIndex === 'number' && typeof onSlideIndexChange === 'function';
+  const currentSlideIndex = isControlled ? slideIndex : internalSlideIndex;
+
+  const slides = dbSlides && dbSlides.length > 0 ? dbSlides.filter((s: any) => s.is_active !== false) : [];
+
   useEffect(() => {
+    if (isControlled) return;
     let interval: NodeJS.Timeout;
     if (isAutoPlaying && slides.length > 1) {
       interval = setInterval(() => {
-        setCurrentSlideIndex((prev) => (prev + 1) % slides.length);
+        setInternalSlideIndex((prev) => (prev + 1) % slides.length);
       }, 5000);
     }
     return () => clearInterval(interval);
-  }, [isAutoPlaying, slides.length]);
+  }, [isControlled, isAutoPlaying, slides.length]);
 
   if (isSlidesLoading || isVideosLoading) {
     return (
-      <section className="relative h-[80vh] md:h-[100vh] w-full flex flex-col justify-center items-center overflow-hidden bg-[#070707]">
-         <div className="w-16 h-16 border-4 border-[#FF6A00] border-t-transparent rounded-full animate-spin"></div>
+      <section className="relative z-10 h-[80vh] md:h-[100vh] w-full flex flex-col justify-center items-center overflow-hidden bg-transparent">
+         <div className="w-16 h-16 border-4 border-[#E67A3A] border-t-transparent rounded-full animate-spin"></div>
       </section>
     );
   }
@@ -35,62 +47,27 @@ export const Hero: React.FC<{ onOpenBookingModal: () => void }> = ({ onOpenBooki
   const activeVideo = activeVideos.length > 0 ? activeVideos[0] : null;
   const currentSlide = slides.length > 0 ? slides[currentSlideIndex % slides.length] : null;
 
+  const selectSlide = (nextIdx: number) => {
+    if (isControlled) {
+      onSlideIndexChange(nextIdx);
+    } else {
+      setIsAutoPlaying(false);
+      setInternalSlideIndex(nextIdx);
+    }
+  };
+
   const handlePrevSlide = () => {
     if (slides.length <= 1) return;
-    setIsAutoPlaying(false);
-    setCurrentSlideIndex((prev) => (prev - 1 + slides.length) % slides.length);
+    selectSlide((currentSlideIndex - 1 + slides.length) % slides.length);
   };
 
   const handleNextSlide = () => {
     if (slides.length <= 1) return;
-    setIsAutoPlaying(false);
-    setCurrentSlideIndex((prev) => (prev + 1) % slides.length);
+    selectSlide((currentSlideIndex + 1) % slides.length);
   };
 
   return (
-    <section id="home" className="relative min-h-[75svh] md:min-h-screen h-auto md:h-screen w-full flex flex-col justify-end overflow-hidden bg-[#070707] pt-28 pb-20 sm:pt-32 sm:pb-24 md:pt-36 md:pb-24">
-      {/* Hero Backgrounds */}
-      {activeVideo ? (
-        <div className="absolute inset-0 z-0">
-          <video
-            src={activeVideo.video_url}
-            poster={activeVideo.poster_url || undefined}
-            autoPlay
-            muted
-            loop
-            playsInline
-            className="w-full h-full object-cover object-center"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#070707]/30 via-[#070707]/50 to-[#070707]/80" />
-          <div className="absolute inset-0 bg-black/50" />
-        </div>
-      ) : currentSlide && currentSlide.image_url ? (
-        <AnimatePresence initial={false}>
-          <motion.div
-            key={currentSlideIndex}
-            initial={{ opacity: 0, scale: 1.05 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 1.2, ease: 'easeInOut' }}
-            className="absolute inset-0 z-0"
-          >
-            <img
-              src={currentSlide.image_url}
-              alt={currentSlide.title || 'Hero background'}
-              fetchPriority={currentSlideIndex === 0 ? "high" : "auto"}
-              className="w-full h-full object-cover object-center"
-            />
-            {/* Dark Black Gradient Overlay (50-60%) */}
-            <div className="absolute inset-0 bg-gradient-to-b from-[#070707]/30 via-[#070707]/50 to-[#070707]/80" />
-            <div className="absolute inset-0 bg-black/40" />
-          </motion.div>
-        </AnimatePresence>
-      ) : (
-        <div className="absolute inset-0 z-0 bg-gradient-to-br from-[#08121B] via-[#070707] to-[#120a04]">
-          <div className="absolute top-1/3 left-1/4 w-96 h-96 bg-[#FF6A00]/10 blur-[140px] rounded-full pointer-events-none" />
-        </div>
-      )}
-
+    <section id="home" className="relative z-10 min-h-[75svh] md:min-h-screen h-auto md:h-screen w-full flex flex-col justify-end overflow-hidden bg-transparent pt-28 pb-20 sm:pt-32 sm:pb-24 md:pt-36 md:pb-24">
       {/* Slider Controls */}
       {!activeVideo && slides.length > 1 && (
         <div className="absolute z-30 left-2 right-2 sm:left-6 sm:right-6 md:left-10 md:right-10 top-1/2 -translate-y-1/2 flex justify-between pointer-events-none">
@@ -160,12 +137,9 @@ export const Hero: React.FC<{ onOpenBookingModal: () => void }> = ({ onOpenBooki
           {slides.map((_, idx) => (
             <button
               key={idx}
-              onClick={() => {
-                setIsAutoPlaying(false);
-                setCurrentSlideIndex(idx);
-              }}
+              onClick={() => selectSlide(idx)}
               className="w-10 h-10 flex items-center justify-center" aria-label="Slide dot">
-              <span className={`transition-all duration-500 rounded-full ${currentSlideIndex === idx ? 'w-10 h-2 bg-[#FF6A00]' : 'w-2 h-2 bg-white/50 hover:bg-white'}`}></span>
+              <span className={`transition-all duration-500 rounded-full ${currentSlideIndex % slides.length === idx ? 'w-10 h-2 bg-[#FF6A00]' : 'w-2 h-2 bg-white/50 hover:bg-white'}`}></span>
             </button>
           ))}
         </div>

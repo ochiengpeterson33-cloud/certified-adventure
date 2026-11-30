@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
-import { Save, Plus, Trash2, CheckCircle2, Loader2, Upload, Image as ImageIcon, Video, X, AlertCircle, Sparkles, ArrowUp, ArrowDown, Vote, RotateCcw, Clock, Copy, Sliders, Sun, Moon, ArrowRight, MapPin } from 'lucide-react';
+import { useSearchParams, Link } from 'react-router-dom';
+import { Save, Plus, Trash2, CheckCircle2, Loader2, Upload, Image as ImageIcon, Video, X, AlertCircle, Sparkles, ArrowUp, ArrowDown, Vote, RotateCcw, Clock, Copy, Sliders, Sun, Moon, ArrowRight, MapPin, Eye, EyeOff, Search, ExternalLink } from 'lucide-react';
 import { useDropzone } from 'react-dropzone';
 import { motion } from 'motion/react';
 import {
@@ -16,8 +16,17 @@ import {
   DEFAULT_EXPERIENCES_GLASS,
   parseExperiencesGlassConfig,
   computeExperiencesGlassStyles,
+  HomepageSectionKey,
+  HomepageExperienceKey,
+  HomepageVisibilityConfig,
+  DEFAULT_HOMEPAGE_VISIBILITY,
+  parseHomepageVisibilityConfig,
+  broadcastHomepageVisibilityUpdate,
 } from '../hooks/useSupabaseData';
 import { optimizeImageForUpload } from '../lib/imageOptimizer';
+import { SectionGlassAppearanceCard } from './SectionGlassAppearanceCard';
+import aboutBgDefault from '../assets/images/about_bg_kenya_1795793071014.jpg';
+import merchBgDefault from '../assets/images/merch_bg_kenya_1795794086467.jpg';
 
 const POLLS_SETUP_SQL = `-- Complete Certified Adventures Live Voting Setup (Non-Destructive & Idempotent)
 CREATE TABLE IF NOT EXISTS public.culture_poll_votes (
@@ -174,29 +183,163 @@ const EXPERIENCE_GLASS_PRESETS: { label: string; values: ExperiencesGlassConfig 
   },
 ];
 
+type HomepageManagerTab = 'visibility' | 'stats' | 'features' | 'why' | 'experiences';
+
+const HOMEPAGE_SECTION_ITEMS: {
+  key: HomepageSectionKey;
+  title: string;
+  description: string;
+  group: 'Core' | 'Optional';
+  editPath?: string;
+  editTab?: HomepageManagerTab;
+}[] = [
+  {
+    key: 'hero',
+    title: 'Hero Banner & Slider',
+    description: 'Main full-screen hero video, image slides, headline, and primary booking button.',
+    group: 'Core',
+    editPath: '/admin/hero',
+  },
+  {
+    key: 'polls',
+    title: 'Community Polls & Awards',
+    description: 'Live interactive Vuka Mwaka Awards voting cards and community polls.',
+    group: 'Core',
+    editTab: 'features',
+  },
+  {
+    key: 'experiences',
+    title: 'Explore Our Experiences',
+    description: 'Frosted glass experience cards (Nganya, Road Trips, Weddings, Safari, Coaster, Private).',
+    group: 'Core',
+    editTab: 'experiences',
+  },
+  {
+    key: 'packages',
+    title: 'Adventures & Travel Packages',
+    description: 'Curated travel packages grid with pricing, duration, and seat capacity.',
+    group: 'Core',
+    editPath: '/admin/packages',
+  },
+  {
+    key: 'destinations',
+    title: 'Featured Destinations',
+    description: 'Bento grid of Kenya destinations (also toggles the Destinations navbar link).',
+    group: 'Optional',
+    editPath: '/admin/destinations',
+  },
+  {
+    key: 'road_trips',
+    title: 'Upcoming Road Trips',
+    description: 'Scheduled group caravan departures with route details and seat availability.',
+    group: 'Optional',
+    editPath: '/admin/road-trips',
+  },
+  {
+    key: 'why_choose_us',
+    title: 'Why Choose Us (About)',
+    description: 'Brand story, three-photo rounded collage, and key trust reasons.',
+    group: 'Core',
+    editTab: 'why',
+  },
+  {
+    key: 'events',
+    title: 'Upcoming & Special Events',
+    description: 'Featured upcoming events with live countdown timers and ticket booking.',
+    group: 'Core',
+    editPath: '/admin/events',
+  },
+  {
+    key: 'merch',
+    title: 'Merch Store',
+    description: 'Certified Adventures apparel and gear storefront with add-to-cart controls.',
+    group: 'Core',
+    editPath: '/admin/merch',
+  },
+  {
+    key: 'gallery',
+    title: 'Photo Gallery',
+    description: 'Filterable masonry photo showcase with full-screen lightbox viewer.',
+    group: 'Core',
+    editPath: '/admin/gallery',
+  },
+  {
+    key: 'testimonials',
+    title: 'Guest Testimonials',
+    description: 'Verified traveler reviews and ratings carousel.',
+    group: 'Core',
+    editPath: '/admin/testimonials',
+  },
+  {
+    key: 'blog',
+    title: 'Travel Stories & Blog',
+    description: 'Published travel guides, tips, and expedition articles from the blog.',
+    group: 'Optional',
+    editPath: '/admin/blog',
+  },
+  {
+    key: 'faqs',
+    title: 'Frequently Asked Questions',
+    description: 'Searchable FAQ accordion organized by travel category.',
+    group: 'Optional',
+  },
+  {
+    key: 'contact',
+    title: 'Contact & Newsletter',
+    description: 'Stay in the Loop newsletter subscription card and contact callout.',
+    group: 'Core',
+    editPath: '/admin/settings',
+  },
+  {
+    key: 'footer',
+    title: 'Website Footer',
+    description: 'Bottom brand signature, quick navigation links, and social media links.',
+    group: 'Core',
+    editPath: '/admin/settings',
+  },
+];
+
+const EXPERIENCE_CARD_VISIBILITY_ITEMS: {
+  key: HomepageExperienceKey;
+  title: string;
+  location: string;
+}[] = [
+  { key: 'nganya', title: 'Nganya Experience', location: 'Nairobi City & Street Culture' },
+  { key: 'roadtrips', title: 'Road Trips & Adventures', location: 'Rift Valley & Scenic Escapes' },
+  { key: 'weddings', title: 'Weddings & Ruracio Transport', location: 'Nairobi & Countrywide' },
+  { key: 'safari', title: 'Safari Tours', location: 'Maasai Mara & Amboseli' },
+  { key: 'coaster', title: 'Coaster & Group Hire', location: 'Kenya Nationwide Charter' },
+  { key: 'private', title: 'Private Car Hire', location: 'Nairobi & Executive Travel' },
+];
+
 interface HomepageManagerProps {
-  initialTab?: 'stats' | 'features' | 'why' | 'experiences';
+  initialTab?: HomepageManagerTab;
 }
 
-export function HomepageManager({ initialTab = 'stats' }: HomepageManagerProps) {
+export function HomepageManager({ initialTab = 'visibility' }: HomepageManagerProps) {
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const resolvedInitialTab =
-    tabParam === 'experiences' || tabParam === 'why' || tabParam === 'features' || tabParam === 'stats'
-      ? tabParam
-      : initialTab;
+  const isValidTab = (t: string | null): t is HomepageManagerTab =>
+    t === 'visibility' || t === 'experiences' || t === 'why' || t === 'features' || t === 'stats';
+  const resolvedInitialTab: HomepageManagerTab = isValidTab(tabParam) ? tabParam : initialTab;
 
-  const [activeTab, setActiveTab] = useState<'stats' | 'features' | 'why' | 'experiences'>(resolvedInitialTab);
+  const [activeTab, setActiveTab] = useState<HomepageManagerTab>(resolvedInitialTab);
+  const [visibility, setVisibility] = useState<HomepageVisibilityConfig>({
+    sections: { ...DEFAULT_HOMEPAGE_VISIBILITY.sections },
+    experience_cards: { ...DEFAULT_HOMEPAGE_VISIBILITY.experience_cards },
+  });
+  const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'visible' | 'hidden'>('all');
+  const [visibilitySearch, setVisibilitySearch] = useState('');
   const [experiences, setExperiences] = useState<Record<string, any>>({});
   const [previewExpDark, setPreviewExpDark] = useState(true);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Sync tab when navigating between /admin/polls, /admin/homepage, or ?tab=experiences
+  // Sync tab when navigating between /admin/visibility, /admin/polls, /admin/homepage, or ?tab=...
   useEffect(() => {
-    if (tabParam === 'experiences' || tabParam === 'why' || tabParam === 'features' || tabParam === 'stats') {
+    if (isValidTab(tabParam)) {
       setActiveTab(tabParam);
     } else {
       setActiveTab(initialTab);
@@ -207,27 +350,26 @@ export function HomepageManager({ initialTab = 'stats' }: HomepageManagerProps) 
   const [stats, setStats] = useState<any[]>([]);
   const [polls, setPolls] = useState<CulturePoll[]>([]);
   const [pollsLoaded, setPollsLoaded] = useState(false);
-  const [why, setWhy] = useState<any>({ title: '', subtitle: '', list: [], image_url: '' });
+  const [why, setWhy] = useState<any>({ title: '', subtitle: '', list: [], image_url: '', image_url_2: '', image_url_3: '' });
   const [isUploading, setIsUploading] = useState(false);
   const [uploadingTarget, setUploadingTarget] = useState<string | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
   const { data: liveVotesData } = useCulturePollVotes();
 
-  const onDrop = useCallback(async (acceptedFiles: File[]) => {
-    if (acceptedFiles.length === 0) return;
+  const uploadWhySlotImage = useCallback(async (file: File, field: 'image_url' | 'image_url_2' | 'image_url_3') => {
     setIsUploading(true);
-    setUploadingTarget('why');
+    setUploadingTarget(`why-${field}`);
     setErrorMsg(null);
     try {
-      const optimized = await optimizeImageForUpload(acceptedFiles[0]);
+      const optimized = await optimizeImageForUpload(file);
       const fileExt = optimized.name.split('.').pop() || 'webp';
-      const fileName = `why_${Date.now()}.${fileExt}`;
+      const fileName = `why_${field}_${Date.now()}.${fileExt}`;
       const { error: uploadError } = await supabase.storage.from('website-assets').upload(fileName, optimized, {
         contentType: optimized.type || undefined,
       });
       if (uploadError) throw uploadError;
       const { data: { publicUrl } } = supabase.storage.from('website-assets').getPublicUrl(fileName);
-      setWhy((prev: any) => ({ ...prev, image_url: publicUrl }));
+      setWhy((prev: any) => ({ ...prev, [field]: publicUrl }));
     } catch (error) {
       console.error("Error uploading image:", error);
       setErrorMsg("Failed to upload image. Please check the file and try again.");
@@ -236,6 +378,11 @@ export function HomepageManager({ initialTab = 'stats' }: HomepageManagerProps) 
       setUploadingTarget(null);
     }
   }, []);
+
+  const onDrop = useCallback(async (acceptedFiles: File[]) => {
+    if (acceptedFiles.length === 0) return;
+    await uploadWhySlotImage(acceptedFiles[0], 'image_url');
+  }, [uploadWhySlotImage]);
   const dropzoneOptions: any = { onDrop, accept: {'image/*': []}, maxFiles: 1 };
   const { getRootProps, getInputProps, isDragActive } = useDropzone(dropzoneOptions);
 
@@ -257,6 +404,7 @@ export function HomepageManager({ initialTab = 'stats' }: HomepageManagerProps) 
             if (row.slug === 'homepage-why-choose-us') setWhy(parsed);
             if (row.slug === 'homepage-merch-store') setMerch(parsed);
             if (row.slug === 'homepage-experiences') setExperiences(parsed);
+            if (row.slug === 'homepage-visibility') setVisibility(parseHomepageVisibilityConfig(parsed));
           } catch (e) {}
         });
       }
@@ -305,6 +453,11 @@ export function HomepageManager({ initialTab = 'stats' }: HomepageManagerProps) 
       if (slug === 'homepage-experiences') {
         queryClient.invalidateQueries({ queryKey: ['homepage-experiences'] });
         void invalidateServerCache(['cms']);
+      } else if (slug === 'homepage-visibility') {
+        queryClient.setQueryData(['homepage-visibility'], data);
+        queryClient.invalidateQueries({ queryKey: ['homepage-visibility'] });
+        void invalidateServerCache(['cms']);
+        broadcastHomepageVisibilityUpdate();
       } else if (slug === 'homepage-why-choose-us') {
         queryClient.invalidateQueries({ queryKey: ['categories-why'] });
         void invalidateServerCache(['cms']);
@@ -325,6 +478,72 @@ export function HomepageManager({ initialTab = 'stats' }: HomepageManagerProps) 
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const persistVisibility = async (nextConfig: HomepageVisibilityConfig) => {
+    const prevConfig = visibility;
+    const payload: HomepageVisibilityConfig = {
+      ...nextConfig,
+      updated_at: new Date().toISOString(),
+    };
+    setVisibility(payload);
+    setErrorMsg(null);
+
+    try {
+      const dbPayload = {
+        name: 'HOMEPAGE VISIBILITY',
+        slug: 'homepage-visibility',
+        description: JSON.stringify(payload),
+      };
+
+      const { data: existing, error: fetchErr } = await supabase
+        .from('categories')
+        .select('id')
+        .eq('slug', 'homepage-visibility')
+        .maybeSingle();
+      if (fetchErr) throw fetchErr;
+
+      if (existing) {
+        const { error } = await supabase.from('categories').update(dbPayload).eq('slug', 'homepage-visibility');
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('categories').insert(dbPayload);
+        if (error) throw error;
+      }
+
+      queryClient.setQueryData(['homepage-visibility'], payload);
+      queryClient.invalidateQueries({ queryKey: ['homepage-visibility'] });
+      void invalidateServerCache(['cms']);
+      broadcastHomepageVisibilityUpdate();
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 2200);
+    } catch (error: any) {
+      console.error('Error saving homepage visibility:', error);
+      setVisibility(prevConfig);
+      setErrorMsg(error?.message || 'Failed to update homepage visibility. Please ensure you are signed in as an Admin.');
+    }
+  };
+
+  const toggleSectionVisibility = (key: HomepageSectionKey) => {
+    const nextConfig: HomepageVisibilityConfig = {
+      ...visibility,
+      sections: {
+        ...visibility.sections,
+        [key]: !visibility.sections[key],
+      },
+    };
+    void persistVisibility(nextConfig);
+  };
+
+  const toggleExperienceCardVisibility = (key: HomepageExperienceKey) => {
+    const nextConfig: HomepageVisibilityConfig = {
+      ...visibility,
+      experience_cards: {
+        ...visibility.experience_cards,
+        [key]: !visibility.experience_cards[key],
+      },
+    };
+    void persistVisibility(nextConfig);
   };
 
   const handlePollOptionImageUpload = async (
@@ -1124,6 +1343,14 @@ export function HomepageManager({ initialTab = 'stats' }: HomepageManagerProps) 
         </div>
       </div>
 
+      <SectionGlassAppearanceCard
+        slug="homepage-polls-theme"
+        title="Voting Section Background Picture & Glassmorphism"
+        subtitle="Upload a custom background picture and adjust frosted glass contrast behind the Vuka Mwaka Awards voting cards."
+        previewKind="polls"
+        uploadPrefix="polls_section_bg"
+      />
+
       {liveVotesData && !liveVotesData.tableAvailable && (
         <div className="p-4 rounded-xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="text-xs sm:text-sm text-slate-200">
@@ -1588,34 +1815,109 @@ export function HomepageManager({ initialTab = 'stats' }: HomepageManagerProps) 
       <h3 className="text-xl font-bold mb-4">Why Choose Us</h3>
       
       <div className="mb-6">
-        <label className="block text-sm text-gray-500 mb-1">Section Image</label>
-        <div 
-          {...getRootProps()} 
-          className={`relative aspect-[4/3] max-w-sm rounded-lg overflow-hidden border-2 border-dashed cursor-pointer transition-colors group ${
-            isDragActive ? 'border-[#E67A3A] bg-[#E67A3A]/5' : 'border-gray-300 bg-gray-50 hover:border-[#E67A3A]'
-          }`}
-        >
-          <input {...getInputProps()} />
-          {why.image_url ? (
-            <>
-              <img src={why.image_url} alt="Why Choose Us" className="w-full h-full object-cover" />
-              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                <span className="text-white font-medium flex items-center gap-2">
-                  <Upload size={18} /> Replace Image
-                </span>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-3">
+          <label className="block text-sm font-semibold text-gray-700">
+            Three-Picture Rounded Collage
+          </label>
+          <span className="text-xs text-gray-400">
+            Slots 2 &amp; 3 automatically draw from your Gallery if left empty.
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {/* Slot 1: Top-Left (Dropzone) */}
+          <div className="space-y-1.5">
+            <span className="block text-xs font-semibold uppercase tracking-wider text-gray-500">
+              Photo 1 • Top-Left
+            </span>
+            <div
+              {...getRootProps()}
+              className={`relative aspect-[4/3] rounded-2xl overflow-hidden border-2 border-dashed cursor-pointer transition-colors group ${
+                isDragActive ? 'border-[#E67A3A] bg-[#E67A3A]/5' : 'border-gray-300 bg-gray-50 hover:border-[#E67A3A]'
+              }`}
+            >
+              <input {...getInputProps()} />
+              {why.image_url ? (
+                <>
+                  <img src={why.image_url} alt="Collage Photo 1" className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <span className="text-white text-xs font-medium flex items-center gap-1.5">
+                      <Upload size={15} /> Replace
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-col items-center justify-center h-full text-gray-500 px-3 text-center">
+                  <Upload size={20} className="mb-1.5 text-gray-400" />
+                  <span className="text-xs font-medium">Upload Top-Left Photo</span>
+                </div>
+              )}
+              {isUploading && uploadingTarget === 'why-image_url' && (
+                <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
+                  <div className="animate-spin w-7 h-7 border-4 border-[#E67A3A] border-t-transparent rounded-full"></div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Slot 2 & Slot 3 */}
+          {([
+            { field: 'image_url_2', label: 'Photo 2 • Top-Right' },
+            { field: 'image_url_3', label: 'Photo 3 • Bottom-Center' },
+          ] as const).map(({ field, label }) => {
+            const val = why[field] || '';
+            const busy = isUploading && uploadingTarget === `why-${field}`;
+            return (
+              <div key={field} className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="block text-xs font-semibold uppercase tracking-wider text-gray-500">
+                    {label}
+                  </span>
+                  {val && (
+                    <button
+                      type="button"
+                      onClick={() => setWhy((prev: any) => ({ ...prev, [field]: '' }))}
+                      className="text-[11px] font-semibold text-red-500 hover:text-red-700 cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <label className="relative block aspect-[4/3] rounded-2xl overflow-hidden border-2 border-dashed border-gray-300 bg-gray-50 hover:border-[#E67A3A] cursor-pointer transition-colors group">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void uploadWhySlotImage(file, field);
+                      e.target.value = '';
+                    }}
+                  />
+                  {val ? (
+                    <>
+                      <img src={val} alt={label} className="w-full h-full object-cover" />
+                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <span className="text-white text-xs font-medium flex items-center gap-1.5">
+                          <Upload size={15} /> Replace
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center h-full text-gray-500 px-3 text-center">
+                      <Upload size={20} className="mb-1.5 text-gray-400" />
+                      <span className="text-xs font-medium">Upload {label.split('•')[1]}</span>
+                    </div>
+                  )}
+                  {busy && (
+                    <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
+                      <div className="animate-spin w-7 h-7 border-4 border-[#E67A3A] border-t-transparent rounded-full"></div>
+                    </div>
+                  )}
+                </label>
               </div>
-            </>
-          ) : (
-            <div className="flex flex-col items-center justify-center h-full text-gray-500">
-              <Upload size={24} className="mb-2 text-gray-400" />
-              <span className="text-sm font-medium">Click or drag image to upload</span>
-            </div>
-          )}
-          {isUploading && (
-            <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
-              <div className="animate-spin w-8 h-8 border-4 border-[#E67A3A] border-t-transparent rounded-full"></div>
-            </div>
-          )}
+            );
+          })}
         </div>
       </div>
 
@@ -1661,9 +1963,21 @@ export function HomepageManager({ initialTab = 'stats' }: HomepageManagerProps) 
       </button>
 
       <div className="mt-8 flex justify-end">
-        <button onClick={() => handleSave('homepage-why-choose-us', why)} disabled={isSaving} className="bg-[#FF6A00] text-white px-6 py-2 rounded-xl font-bold flex items-center gap-2">
+        <button onClick={() => handleSave('homepage-why-choose-us', why)} disabled={isSaving} className="bg-[#FF6A00] text-white px-6 py-2 rounded-xl font-bold flex items-center gap-2 cursor-pointer">
           {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />} Save Content
         </button>
+      </div>
+
+      <div className="pt-4">
+        <SectionGlassAppearanceCard
+          slug="homepage-about-theme"
+          title="About Section Background Picture & Glassmorphism"
+          subtitle="Upload a custom background picture and tune frosted glass contrast behind the About / Why Choose Us showcase."
+          previewKind="about"
+          uploadPrefix="about_section_bg"
+          defaultBgImage={aboutBgDefault}
+          defaultOpen={true}
+        />
       </div>
     </div>
   );
@@ -1710,12 +2024,390 @@ export function HomepageManager({ initialTab = 'stats' }: HomepageManagerProps) 
         <Plus className="w-4 h-4" /> Add Product
       </button>
       <div className="mt-8 flex justify-end">
-        <button onClick={() => handleSave('homepage-merch-store', merch)} disabled={isSaving} className="bg-[#FF6A00] text-white px-6 py-2 rounded-xl font-bold flex items-center gap-2">
+        <button onClick={() => handleSave('homepage-merch-store', merch)} disabled={isSaving} className="bg-[#FF6A00] text-white px-6 py-2 rounded-xl font-bold flex items-center gap-2 cursor-pointer">
           {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />} Save Merch
         </button>
       </div>
+
+      <div className="pt-4">
+        <SectionGlassAppearanceCard
+          slug="homepage-merch-theme"
+          title="Rep The Vibe Background Picture & Glassmorphism"
+          subtitle="Upload a custom background picture and tune frosted glass contrast behind the Merch Store."
+          previewKind="merch"
+          uploadPrefix="merch_section_bg"
+          defaultBgImage={merchBgDefault}
+          defaultOpen={true}
+        />
+      </div>
     </div>
   );
+
+  const renderVisibility = () => {
+    const visibleSectionCount = HOMEPAGE_SECTION_ITEMS.filter(
+      (item) => visibility.sections[item.key]
+    ).length;
+    const hiddenSectionCount = HOMEPAGE_SECTION_ITEMS.length - visibleSectionCount;
+    const visibleCardCount = EXPERIENCE_CARD_VISIBILITY_ITEMS.filter(
+      (item) => visibility.experience_cards[item.key]
+    ).length;
+
+    const searchTerm = visibilitySearch.trim().toLowerCase();
+    const filteredSections = HOMEPAGE_SECTION_ITEMS.filter((item) => {
+      const isVis = visibility.sections[item.key];
+      if (visibilityFilter === 'visible' && !isVis) return false;
+      if (visibilityFilter === 'hidden' && isVis) return false;
+      if (!searchTerm) return true;
+      return (
+        item.title.toLowerCase().includes(searchTerm) ||
+        item.description.toLowerCase().includes(searchTerm)
+      );
+    });
+
+    return (
+      <div className="space-y-8">
+        {/* Header & Quick Actions */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-xl font-bold text-gray-900">Homepage Visibility Controls</h3>
+            <p className="text-sm text-gray-500 mt-0.5">
+              Choose which sections and cards appear on the public homepage. Changes apply immediately.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link
+              to="/"
+              target="_blank"
+              className="px-3.5 py-2 rounded-xl border border-gray-200 bg-white hover:border-gray-300 text-xs font-semibold text-gray-700 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-[#FF6A00]" />
+              <span>Preview Homepage</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() =>
+                persistVisibility({
+                  sections: { ...DEFAULT_HOMEPAGE_VISIBILITY.sections },
+                  experience_cards: { ...DEFAULT_HOMEPAGE_VISIBILITY.experience_cards },
+                })
+              }
+              disabled={isSaving}
+              className="px-3.5 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Defaults</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSave('homepage-visibility', visibility)}
+              disabled={isSaving}
+              className="bg-[#FF6A00] hover:bg-[#e65c00] disabled:opacity-50 text-white px-5 py-2 rounded-xl font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              <span>Save Visibility</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Summary Metrics Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bg-white p-4 rounded-xl border border-gray-200 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold text-gray-500">Visible Sections</p>
+              <p className="text-2xl font-bold text-gray-900 tabular-nums mt-0.5">
+                {visibleSectionCount} <span className="text-sm font-normal text-gray-400">/ {HOMEPAGE_SECTION_ITEMS.length}</span>
+              </p>
+            </div>
+            <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <Eye className="w-4 h-4" />
+            </div>
+          </div>
+
+          <div className="bg-white p-4 rounded-xl border border-gray-200 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold text-gray-500">Invisible Sections</p>
+              <p className="text-2xl font-bold text-gray-900 tabular-nums mt-0.5">{hiddenSectionCount}</p>
+            </div>
+            <div className="w-9 h-9 rounded-lg bg-gray-100 text-gray-500 flex items-center justify-center shrink-0">
+              <EyeOff className="w-4 h-4" />
+            </div>
+          </div>
+
+          <div className="bg-white p-4 rounded-xl border border-gray-200 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold text-gray-500">Visible Experience Cards</p>
+              <p className="text-2xl font-bold text-gray-900 tabular-nums mt-0.5">
+                {visibleCardCount} <span className="text-sm font-normal text-gray-400">/ {EXPERIENCE_CARD_VISIBILITY_ITEMS.length}</span>
+              </p>
+            </div>
+            <div className="w-9 h-9 rounded-lg bg-orange-50 text-[#FF6A00] flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4" />
+            </div>
+          </div>
+        </div>
+
+        {/* Filter Bar & Batch Toggles */}
+        <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+          <div className="p-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={visibilitySearch}
+                  onChange={(e) => setVisibilitySearch(e.target.value)}
+                  placeholder="Filter homepage sections..."
+                  className="pl-9 pr-3 py-2 rounded-lg border border-gray-200 text-xs sm:text-sm text-gray-800 placeholder-gray-400 outline-none focus:border-[#FF6A00] w-full sm:w-60"
+                />
+              </div>
+
+              <div className="inline-flex items-center gap-1 p-1 bg-gray-100 rounded-lg">
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'visible', label: 'Visible' },
+                    { id: 'hidden', label: 'Invisible' },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setVisibilityFilter(f.id)}
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      visibilityFilter === f.id
+                        ? 'bg-white text-gray-900 shadow-sm'
+                        : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const allVisible = HOMEPAGE_SECTION_ITEMS.reduce(
+                    (acc, item) => ({ ...acc, [item.key]: true }),
+                    {} as Record<HomepageSectionKey, boolean>
+                  );
+                  void persistVisibility({ ...visibility, sections: allVisible });
+                }}
+                className="px-3 py-1.5 rounded-lg border border-gray-200 hover:border-emerald-300 hover:bg-emerald-50 text-xs font-semibold text-gray-700 hover:text-emerald-700 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Make All Visible
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const allHidden = HOMEPAGE_SECTION_ITEMS.reduce(
+                    (acc, item) => ({ ...acc, [item.key]: false }),
+                    {} as Record<HomepageSectionKey, boolean>
+                  );
+                  void persistVisibility({ ...visibility, sections: allHidden });
+                }}
+                className="px-3 py-1.5 rounded-lg border border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-xs font-semibold text-gray-600 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Hide All
+              </button>
+            </div>
+          </div>
+
+          {/* Sections Visibility List */}
+          {filteredSections.length === 0 ? (
+            <div className="p-10 text-center text-sm text-gray-500">
+              No homepage sections match your filter.
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {filteredSections.map((item) => {
+                const isVisible = visibility.sections[item.key];
+                const orderNum = HOMEPAGE_SECTION_ITEMS.findIndex((x) => x.key === item.key) + 1;
+                return (
+                  <div
+                    key={item.key}
+                    className={`px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+                      isVisible ? 'bg-white hover:bg-gray-50/70' : 'bg-gray-50/70 hover:bg-gray-100/60'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3.5 min-w-0">
+                      <span className="text-xs font-mono font-semibold text-gray-400 tabular-nums pt-1 w-6 shrink-0">
+                        {String(orderNum).padStart(2, '0')}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4
+                            className={`text-sm sm:text-base font-bold ${
+                              isVisible ? 'text-gray-900' : 'text-gray-500 line-through decoration-gray-300'
+                            }`}
+                          >
+                            {item.title}
+                          </h4>
+                          <span className="text-xs text-gray-400" aria-hidden="true">·</span>
+                          <span className="text-xs font-medium text-gray-500">
+                            {item.group} Section
+                          </span>
+                        </div>
+                        <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+                          {item.description}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 pl-9 sm:pl-0">
+                      {item.editPath ? (
+                        <Link
+                          to={item.editPath}
+                          className="text-xs font-semibold text-gray-600 hover:text-[#FF6A00] inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                        >
+                          <span>Manage</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </Link>
+                      ) : item.editTab ? (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab(item.editTab!)}
+                          className="text-xs font-semibold text-gray-600 hover:text-[#FF6A00] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <span>Manage</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      ) : null}
+
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`inline-flex items-center gap-1.5 text-xs font-semibold w-20 justify-end ${
+                            isVisible ? 'text-emerald-700' : 'text-gray-500'
+                          }`}
+                        >
+                          {isVisible ? (
+                            <>
+                              <Eye className="w-3.5 h-3.5 shrink-0" />
+                              <span>Visible</span>
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="w-3.5 h-3.5 shrink-0" />
+                              <span>Invisible</span>
+                            </>
+                          )}
+                        </span>
+
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={isVisible}
+                          aria-label={`Toggle ${item.title} visibility`}
+                          onClick={() => toggleSectionVisibility(item.key)}
+                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6A00] ${
+                            isVisible ? 'bg-emerald-600' : 'bg-gray-300'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
+                              isVisible ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Individual Experience Cards Visibility */}
+        <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+          <div className="px-4 sm:px-6 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h4 className="text-base font-bold text-gray-900">
+                Explore Our Experiences — Individual Cards
+              </h4>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Hide or show specific experience cards inside the Explore Our Experiences section.
+                {!visibility.sections.experiences && ' Note: The parent Experiences section is currently set to Invisible.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('experiences')}
+              className="text-xs font-semibold text-[#FF6A00] hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <span>Customize Card Media</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="divide-y divide-gray-100">
+            {EXPERIENCE_CARD_VISIBILITY_ITEMS.map((card, idx) => {
+              const isVisible = visibility.experience_cards[card.key];
+              return (
+                <div
+                  key={card.key}
+                  className={`px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4 transition-colors ${
+                    isVisible ? 'bg-white' : 'bg-gray-50/70'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="text-xs font-mono font-semibold text-gray-400 tabular-nums w-6 shrink-0">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <div className="min-w-0">
+                      <p className={`text-sm font-bold truncate ${isVisible ? 'text-gray-900' : 'text-gray-500 line-through decoration-gray-300'}`}>
+                        {card.title}
+                      </p>
+                      <p className="text-xs text-gray-500 truncate">{card.location}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-xs font-semibold w-20 justify-end ${
+                        isVisible ? 'text-emerald-700' : 'text-gray-500'
+                      }`}
+                    >
+                      {isVisible ? (
+                        <>
+                          <Eye className="w-3.5 h-3.5 shrink-0" />
+                          <span>Visible</span>
+                        </>
+                      ) : (
+                        <>
+                          <EyeOff className="w-3.5 h-3.5 shrink-0" />
+                          <span>Invisible</span>
+                        </>
+                      )}
+                    </span>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isVisible}
+                      aria-label={`Toggle ${card.title} visibility`}
+                      onClick={() => toggleExperienceCardVisibility(card.key)}
+                      className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6A00] ${
+                        isVisible ? 'bg-emerald-600' : 'bg-gray-300'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
+                          isVisible ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto w-full">
@@ -1723,13 +2415,13 @@ export function HomepageManager({ initialTab = 'stats' }: HomepageManagerProps) 
         <h1 className="text-2xl sm:text-3xl font-black font-['Poppins'] uppercase tracking-tight text-gray-900 mb-2">
           Homepage Content
         </h1>
-        <p className="text-gray-500 text-sm sm:text-base">Manage dynamic sections on the main landing page.</p>
+        <p className="text-gray-500 text-sm sm:text-base">Manage dynamic sections and control what is visible on the main landing page.</p>
       </div>
 
       {saveSuccess && (
         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-6 p-4 bg-green-50 text-green-700 rounded-xl flex items-center gap-3 border border-green-100">
           <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0" />
-          <span className="font-bold text-sm sm:text-base">Content saved successfully!</span>
+          <span className="font-bold text-sm sm:text-base">Changes saved and live on homepage!</span>
         </motion.div>
       )}
 
@@ -1746,6 +2438,10 @@ export function HomepageManager({ initialTab = 'stats' }: HomepageManagerProps) 
       )}
 
       <div className="flex gap-2 sm:gap-4 mb-6 sm:mb-8 border-b border-gray-200 overflow-x-auto no-scrollbar">
+        <button onClick={() => setActiveTab('visibility')} className={`pb-4 px-4 font-bold uppercase tracking-wider text-sm whitespace-nowrap cursor-pointer inline-flex items-center gap-2 ${activeTab === 'visibility' ? 'border-b-2 border-[#FF6A00] text-[#FF6A00]' : 'text-gray-500'}`}>
+          <Eye className="w-4 h-4" />
+          <span>Homepage Visibility</span>
+        </button>
         <button onClick={() => setActiveTab('stats')} className={`pb-4 px-4 font-bold uppercase tracking-wider text-sm whitespace-nowrap cursor-pointer ${activeTab === 'stats' ? 'border-b-2 border-[#FF6A00] text-[#FF6A00]' : 'text-gray-500'}`}>Stats Counter</button>
         <button onClick={() => setActiveTab('features')} className={`pb-4 px-4 font-bold uppercase tracking-wider text-sm whitespace-nowrap cursor-pointer ${activeTab === 'features' ? 'border-b-2 border-[#FF6A00] text-[#FF6A00]' : 'text-gray-500'}`}>Community Polls</button>
         <button onClick={() => setActiveTab('why')} className={`pb-4 px-4 font-bold uppercase tracking-wider text-sm whitespace-nowrap cursor-pointer ${activeTab === 'why' ? 'border-b-2 border-[#FF6A00] text-[#FF6A00]' : 'text-gray-500'}`}>Why Choose Us</button>
@@ -1753,6 +2449,7 @@ export function HomepageManager({ initialTab = 'stats' }: HomepageManagerProps) 
       </div>
 
       <div className="max-w-5xl">
+        {activeTab === 'visibility' && renderVisibility()}
         {activeTab === 'stats' && renderStats()}
         {activeTab === 'features' && renderFeatures()}
         {activeTab === 'why' && renderWhy()}

@@ -22,6 +22,7 @@ const MediaLibrary = lazyNamed(() => import('./admin/MediaLibrary'), 'MediaLibra
 const GalleryManager = lazyNamed(() => import('./admin/GalleryManager'), 'GalleryManager');
 const MerchManager = lazyNamed(() => import('./admin/MerchManager'), 'MerchManager');
 const EventsManager = lazyNamed(() => import('./admin/EventsManager'), 'EventsManager');
+const EventBusesManager = lazyNamed(() => import('./admin/EventBusesManager'), 'EventBusesManager');
 const BookingsManager = lazyNamed(() => import('./admin/BookingsManager'), 'BookingsManager');
 const DestinationsManager = lazyNamed(() => import('./admin/DestinationsManager'), 'DestinationsManager');
 const PackagesManager = lazyNamed(() => import('./admin/PackagesManager'), 'PackagesManager');
@@ -35,8 +36,8 @@ const HomepageManager = lazyNamed(() => import('./admin/HomepageManager'), 'Home
 
 function RouteFallback() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] dark:bg-[#070707]">
-      <div className="w-8 h-8 border-4 border-[#FF6A00] border-t-transparent rounded-full animate-spin" />
+    <div className="min-h-screen flex items-center justify-center bg-[#F5F2EC] dark:bg-[#08121B]">
+      <div className="w-8 h-8 border-4 border-[#E67A3A] border-t-transparent rounded-full animate-spin" />
     </div>
   );
 }
@@ -104,6 +105,7 @@ export default function App() {
             <Route path="gallery" element={<GalleryManager />} />
             <Route path="merch" element={<MerchManager />} />
             <Route path="events" element={<EventsManager />} />
+            <Route path="event-buses" element={<EventBusesManager />} />
             <Route path="bookings" element={<BookingsManager />} />
             <Route path="destinations" element={<DestinationsManager />} />
             <Route path="packages" element={<PackagesManager />} />
@@ -114,6 +116,7 @@ export default function App() {
             <Route path="users" element={<UsersManager />} />
             <Route path="settings" element={<SettingsManager />} />
             <Route path="polls" element={<HomepageManager initialTab="features" />} />
+            <Route path="visibility" element={<HomepageManager initialTab="visibility" />} />
             <Route path="homepage" element={<HomepageManager />} />
           </Route>
 

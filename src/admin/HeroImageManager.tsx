@@ -149,7 +149,7 @@ export function HeroImageManager() {
         <p className="text-gray-500 text-sm sm:text-base">Manage the main hero slider images and text.</p>
         <button 
           onClick={handleCreateNew}
-          className="bg-[#E67A3A] hover:bg-[#c9662d] text-white px-4 py-2 rounded-xl font-medium text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer w-full sm:w-auto justify-center"
+          className="bg-black hover:bg-neutral-800 text-white px-4 py-2 rounded-xl font-medium text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer w-full sm:w-auto justify-center"
         >
           <Plus size={18} />
           <span>Add New Slide</span>
@@ -162,7 +162,7 @@ export function HeroImageManager() {
           {realtimeSlides.map((slide) => (
             <div 
               key={slide.id} 
-              className={`bg-white p-4 rounded-xl border-2 transition-colors ${editingSlide?.id === slide.id && !isCreating ? 'border-[#E67A3A]' : 'border-gray-200'} flex gap-4 cursor-pointer relative group`}
+              className={`bg-white p-4 rounded-xl border-2 transition-colors ${editingSlide?.id === slide.id && !isCreating ? 'border-black' : 'border-gray-200'} flex gap-4 cursor-pointer relative group`}
               onClick={() => {
                 setEditingSlide(slide);
                 setIsCreating(false);
@@ -223,82 +223,82 @@ export function HeroImageManager() {
             <div className="space-y-5">
               <div>
                 <label className="block text-sm font-bold text-gray-700 mb-1">Background Image</label>
-                <div 
-                  {...getRootProps()} 
-                  className={`relative aspect-video rounded-lg overflow-hidden border-2 border-dashed cursor-pointer transition-colors group ${
-                    isDragActive ? 'border-[#E67A3A] bg-[#E67A3A]/5' : 'border-gray-300 bg-gray-50 hover:border-[#E67A3A]'
-                  }`}
-                >
-                  <input {...getInputProps()} />
-                  {editingSlide.image_url ? (
-                    <>
-                      <img src={editingSlide.image_url} alt="Hero Background" className="w-full h-full object-cover" />
-                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <span className="text-white font-medium flex items-center gap-2">
-                          <Upload size={18} /> Replace Image
-                        </span>
+                  <div 
+                    {...getRootProps()} 
+                    className={`relative aspect-video rounded-lg overflow-hidden border-2 border-dashed cursor-pointer transition-colors group ${
+                      isDragActive ? 'border-black bg-neutral-100' : 'border-gray-300 bg-gray-50 hover:border-black'
+                    }`}
+                  >
+                    <input {...getInputProps()} />
+                    {editingSlide.image_url ? (
+                      <>
+                        <img src={editingSlide.image_url} alt="Hero Background" className="w-full h-full object-cover" />
+                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <span className="text-white font-medium flex items-center gap-2">
+                            <Upload size={18} /> Replace Image
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center h-full text-gray-500">
+                        <Upload size={24} className="mb-2 text-gray-400" />
+                        <span className="text-sm font-medium">Click or drag image to upload</span>
                       </div>
-                    </>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center h-full text-gray-500">
-                      <Upload size={24} className="mb-2 text-gray-400" />
-                      <span className="text-sm font-medium">Click or drag image to upload</span>
-                    </div>
-                  )}
+                    )}
 
-                  {isUploading && (
-                    <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
-                      <div className="animate-spin w-8 h-8 border-4 border-[#E67A3A] border-t-transparent rounded-full"></div>
-                    </div>
-                  )}
+                    {isUploading && (
+                      <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
+                        <div className="animate-spin w-8 h-8 border-4 border-black border-t-transparent rounded-full"></div>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-1">Title</label>
-                <input 
-                  type="text"
-                  value={editingSlide.title}
-                  onChange={(e) => setEditingSlide({...editingSlide, title: e.target.value})}
-                  className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none"
-                />
-              </div>
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1">Title</label>
+                  <input 
+                    type="text"
+                    value={editingSlide.title}
+                    onChange={(e) => setEditingSlide({...editingSlide, title: e.target.value})}
+                    className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none"
+                  />
+                </div>
 
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-1">Subtitle</label>
-                <textarea 
-                  value={editingSlide.subtitle}
-                  onChange={(e) => setEditingSlide({...editingSlide, subtitle: e.target.value})}
-                  className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none h-24"
-                />
-              </div>
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1">Subtitle</label>
+                  <textarea 
+                    value={editingSlide.subtitle}
+                    onChange={(e) => setEditingSlide({...editingSlide, subtitle: e.target.value})}
+                    className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none h-24"
+                  />
+                </div>
 
-              <div className="flex items-center gap-2">
-                <input 
-                  type="checkbox" 
-                  id="isActive"
-                  checked={editingSlide.is_active}
-                  onChange={(e) => setEditingSlide({...editingSlide, is_active: e.target.checked})}
-                  className="w-4 h-4 text-[#E67A3A] rounded focus:ring-[#E67A3A]"
-                />
-                <label htmlFor="isActive" className="text-sm font-medium text-gray-700">Set as active slide</label>
-              </div>
+                <div className="flex items-center gap-2">
+                  <input 
+                    type="checkbox" 
+                    id="isActive"
+                    checked={editingSlide.is_active}
+                    onChange={(e) => setEditingSlide({...editingSlide, is_active: e.target.checked})}
+                    className="w-4 h-4 accent-black rounded focus:ring-black"
+                  />
+                  <label htmlFor="isActive" className="text-sm font-medium text-gray-700">Set as active slide</label>
+                </div>
 
-              <div className="pt-4 border-t border-gray-100 flex justify-end gap-3">
-                <button 
-                  onClick={() => {
-                    setEditingSlide(null);
-                    setIsCreating(false);
-                  }}
-                  className="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-                >
-                  Cancel
-                </button>
-                <button 
-                  onClick={handleSave}
-                  disabled={isUploading}
-                  className="px-4 py-2 text-sm font-medium text-white bg-[#E67A3A] hover:bg-[#c9662d] rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
-                >
+                <div className="pt-4 border-t border-gray-100 flex justify-end gap-3">
+                  <button 
+                    onClick={() => {
+                      setEditingSlide(null);
+                      setIsCreating(false);
+                    }}
+                    className="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button 
+                    onClick={handleSave}
+                    disabled={isUploading}
+                    className="px-4 py-2 text-sm font-medium text-white bg-black hover:bg-neutral-800 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+                  >
                   <Save size={16} /> {isCreating ? 'Create Slide' : 'Save Changes'}
                 </button>
               </div>

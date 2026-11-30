@@ -146,7 +146,7 @@ export function HeroVideoManager() {
         <p className="text-gray-500 text-sm sm:text-base">Manage hero background videos.</p>
         <button 
           onClick={handleCreateNew}
-          className="bg-[#E67A3A] hover:bg-[#c9662d] text-white px-4 py-2 rounded-xl font-medium text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer w-full sm:w-auto justify-center"
+          className="bg-black hover:bg-neutral-800 text-white px-4 py-2 rounded-xl font-medium text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer w-full sm:w-auto justify-center"
         >
           <Plus size={18} />
           <span>Add New Video</span>
@@ -159,7 +159,7 @@ export function HeroVideoManager() {
           {(videos || []).map((video: HeroVideo) => (
             <div 
               key={video.id} 
-              className={`bg-white p-3.5 sm:p-4 rounded-xl border-2 transition-colors ${editingVideo?.id === video.id ? 'border-[#E67A3A]' : 'border-gray-200'} flex gap-3 sm:gap-4 cursor-pointer relative group`}
+              className={`bg-white p-3.5 sm:p-4 rounded-xl border-2 transition-colors ${editingVideo?.id === video.id ? 'border-black' : 'border-gray-200'} flex gap-3 sm:gap-4 cursor-pointer relative group`}
               onClick={() => setEditingVideo(video)}
             >
               <div className="w-20 sm:w-28 h-18 sm:h-22 bg-gray-100 rounded-lg overflow-hidden shrink-0 relative">
@@ -217,7 +217,7 @@ export function HeroVideoManager() {
               <div 
                 {...getVideoRootProps()} 
                 className={`relative aspect-video rounded-lg overflow-hidden border-2 border-dashed cursor-pointer transition-colors group ${
-                  isVideoDragActive ? 'border-[#E67A3A] bg-[#E67A3A]/5' : 'border-gray-300 bg-gray-50 hover:border-[#E67A3A]'
+                  isVideoDragActive ? 'border-black bg-neutral-100' : 'border-gray-300 bg-gray-50 hover:border-black'
                 }`}
               >
                 <input {...getVideoInputProps()} />
@@ -237,7 +237,7 @@ export function HeroVideoManager() {
                 )}
                 {isUploading && (
                   <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
-                    <div className="animate-spin w-8 h-8 border-4 border-[#E67A3A] border-t-transparent rounded-full"></div>
+                    <div className="animate-spin w-8 h-8 border-4 border-black border-t-transparent rounded-full"></div>
                   </div>
                 )}
               </div>
@@ -253,7 +253,7 @@ export function HeroVideoManager() {
               <div 
                 {...getPosterRootProps()} 
                 className={`relative h-24 rounded-lg overflow-hidden border-2 border-dashed cursor-pointer transition-colors group ${
-                  isPosterDragActive ? 'border-[#E67A3A] bg-[#E67A3A]/5' : 'border-gray-300 bg-gray-50 hover:border-[#E67A3A]'
+                  isPosterDragActive ? 'border-black bg-neutral-100' : 'border-gray-300 bg-gray-50 hover:border-black'
                 }`}
               >
                 <input {...getPosterInputProps()} />
@@ -273,7 +273,7 @@ export function HeroVideoManager() {
                 )}
                 {isUploading && (
                   <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
-                    <div className="animate-spin w-6 h-6 border-2 border-[#E67A3A] border-t-transparent rounded-full"></div>
+                    <div className="animate-spin w-6 h-6 border-2 border-black border-t-transparent rounded-full"></div>
                   </div>
                 )}
               </div>
@@ -284,7 +284,7 @@ export function HeroVideoManager() {
                   type="text"
                   value={editingVideo.title}
                   onChange={(e) => setEditingVideo({...editingVideo, title: e.target.value})}
-                  className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none"
+                  className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none"
                 />
               </div>
               
@@ -293,7 +293,7 @@ export function HeroVideoManager() {
                 <textarea 
                   value={editingVideo.subtitle}
                   onChange={(e) => setEditingVideo({...editingVideo, subtitle: e.target.value})}
-                  className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none h-20"
+                  className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none h-20"
                 />
               </div>
               
@@ -303,7 +303,7 @@ export function HeroVideoManager() {
                   id="isActiveVideo"
                   checked={editingVideo.is_active}
                   onChange={(e) => setEditingVideo({...editingVideo, is_active: e.target.checked})}
-                  className="w-4 h-4 text-[#E67A3A] rounded focus:ring-[#E67A3A]"
+                  className="w-4 h-4 accent-black rounded focus:ring-black"
                 />
                 <label htmlFor="isActiveVideo" className="text-sm font-medium text-gray-700">Set as active video</label>
               </div>
@@ -318,7 +318,7 @@ export function HeroVideoManager() {
                 <button 
                   onClick={handleSaveEdit}
                   disabled={isUploading || isSaving}
-                  className="px-4 py-2 text-sm font-medium text-white bg-[#E67A3A] hover:bg-[#c9662d] rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+                  className="px-4 py-2 text-sm font-medium text-white bg-black hover:bg-neutral-800 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
                 >
                   <Save size={16} /> Save Changes
                 </button>

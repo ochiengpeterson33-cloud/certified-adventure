@@ -15,7 +15,11 @@ interface Booking {
   date: string;
   guests: number;
   total_amount: number;
-  status: 'pending' | 'confirmed' | 'cancelled';
+  status: 'pending' | 'confirmed' | 'paid' | 'approved' | 'cancelled';
+  booking_reference?: string | null;
+  seat_numbers?: string[] | null;
+  payment_status?: string | null;
+  payment_reference?: string | null;
   notes: string;
   created_at: string;
 }
@@ -176,6 +180,7 @@ export function BookingsManager() {
 
   const getStatusColor = (status: string) => {
     switch(status) {
+      case 'paid':
       case 'confirmed': return 'bg-green-100 text-green-800 border-green-200';
       case 'cancelled': return 'bg-red-100 text-red-800 border-red-200';
       default: return 'bg-yellow-100 text-yellow-800 border-yellow-200';
@@ -189,8 +194,8 @@ export function BookingsManager() {
     <div className="p-4 md:p-8 max-w-7xl mx-auto font-['Poppins']">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-20 right-4 z-50 bg-[#08121B] text-white px-5 py-3 rounded-xl shadow-2xl border border-[#E67A3A]/40 flex items-center gap-3 animate-fade-in">
-          <Check className="w-5 h-5 text-[#E67A3A]" />
+        <div className="fixed top-20 right-4 z-50 bg-black text-white px-5 py-3 rounded-xl shadow-2xl border border-white/20 flex items-center gap-3 animate-fade-in">
+          <Check className="w-5 h-5 text-white" />
           <span className="text-sm font-medium">{toastMessage}</span>
         </div>
       )}
@@ -225,7 +230,7 @@ export function BookingsManager() {
           )}
           <button 
             onClick={() => setIsAddingBooking(true)}
-            className="px-4 py-2 bg-[#E67A3A] text-white rounded-lg font-bold hover:bg-[#c9662d] transition-colors flex items-center gap-2 text-sm shadow-sm"
+            className="px-4 py-2 bg-black text-white rounded-lg font-bold hover:bg-neutral-800 transition-colors flex items-center gap-2 text-sm shadow-sm"
           >
             <Plus size={18} />
             <span>Add Booking</span>
@@ -243,19 +248,19 @@ export function BookingsManager() {
                 placeholder="Search name, email, notes..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#E67A3A] outline-none w-full sm:w-72 bg-white"
+                className="pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-black outline-none w-full sm:w-72 bg-white"
               />
             </div>
           </div>
           
           <div className="flex flex-wrap gap-2">
-            {['all', 'pending', 'confirmed', 'cancelled'].map(f => (
+            {['all', 'pending', 'paid', 'confirmed', 'cancelled'].map(f => (
               <button
                 key={f}
                 onClick={() => setFilter(f)}
                 className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium capitalize transition-colors ${
                   filter === f 
-                    ? 'bg-[#E67A3A] text-white shadow-sm' 
+                    ? 'bg-black text-white shadow-sm' 
                     : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
                 }`}
               >
@@ -267,9 +272,9 @@ export function BookingsManager() {
 
         {/* Selected Items Action Bar */}
         {selectedIds.length > 0 && (
-          <div className="bg-orange-50 border-b border-orange-200 px-4 sm:px-6 py-2.5 flex items-center justify-between flex-wrap gap-2 text-sm">
-            <div className="flex items-center gap-2 text-orange-950 font-medium text-xs sm:text-sm">
-              <span className="w-5 h-5 rounded-full bg-[#E67A3A] text-white text-xs flex items-center justify-center font-bold">
+          <div className="bg-neutral-100 border-b border-neutral-200 px-4 sm:px-6 py-2.5 flex items-center justify-between flex-wrap gap-2 text-sm">
+            <div className="flex items-center gap-2 text-neutral-900 font-medium text-xs sm:text-sm">
+              <span className="w-5 h-5 rounded-full bg-black text-white text-xs flex items-center justify-center font-bold">
                 {selectedIds.length}
               </span>
               <span>{selectedIds.length} booking{selectedIds.length > 1 ? 's' : ''} selected</span>
@@ -302,7 +307,7 @@ export function BookingsManager() {
                     checked={Boolean(allVisibleSelected)}
                     onChange={toggleSelectAll}
                     aria-label="Select all bookings"
-                    className="w-4 h-4 rounded text-[#E67A3A] focus:ring-[#E67A3A] border-gray-300 cursor-pointer"
+                    className="w-4 h-4 rounded accent-black focus:ring-black border-gray-300 cursor-pointer"
                   />
                 </th>
                 <th className="px-4 py-4 font-bold">Customer Details</th>
@@ -324,7 +329,7 @@ export function BookingsManager() {
                   return (
                     <tr 
                       key={booking.id} 
-                      className={`border-b border-gray-100 transition-colors ${isChecked ? 'bg-orange-50/40' : 'bg-white hover:bg-gray-50'}`}
+                      className={`border-b border-gray-100 transition-colors ${isChecked ? 'bg-neutral-100' : 'bg-white hover:bg-gray-50'}`}
                     >
                       <td className="pl-4 pr-2 py-4">
                         <input
@@ -332,7 +337,7 @@ export function BookingsManager() {
                           checked={isChecked}
                           onChange={() => toggleSelectOne(booking.id)}
                           aria-label={`Select booking for ${booking.first_name} ${booking.last_name}`}
-                          className="w-4 h-4 rounded text-[#E67A3A] focus:ring-[#E67A3A] border-gray-300 cursor-pointer"
+                          className="w-4 h-4 rounded accent-black focus:ring-black border-gray-300 cursor-pointer"
                         />
                       </td>
                       <td className="px-4 py-4">
@@ -344,14 +349,32 @@ export function BookingsManager() {
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex flex-col gap-1.5">
+                          {booking.booking_reference && (
+                            <span className="font-mono text-xs font-bold text-[#E67A3A]">
+                              {booking.booking_reference}
+                            </span>
+                          )}
                           <div className="flex items-center gap-1.5 font-medium text-gray-900">
-                            <Calendar className="w-4 h-4 text-[#E67A3A]"/> 
+                            <Calendar className="w-4 h-4 text-black"/> 
                             {new Date(booking.date).toLocaleDateString()}
                           </div>
                           <div className="flex items-center gap-1.5">
                             <Users className="w-4 h-4 text-gray-400"/> 
                             {booking.guests} {booking.guests === 1 ? 'Guest' : 'Guests'}
+                            {booking.total_amount ? ` · KES ${Number(booking.total_amount).toLocaleString()}` : ''}
                           </div>
+                          {Array.isArray(booking.seat_numbers) && booking.seat_numbers.length > 0 && (
+                            <div className="flex flex-wrap gap-1 pt-0.5">
+                              {booking.seat_numbers.map((seat) => (
+                                <span
+                                  key={seat}
+                                  className="px-2 py-0.5 rounded bg-black text-white text-[10px] font-bold"
+                                >
+                                  Seat {seat}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                         {booking.notes && (
                           <div className="mt-2 text-xs text-gray-600 max-w-xs truncate bg-gray-100 p-2 rounded-md" title={booking.notes}>
@@ -522,40 +545,40 @@ export function BookingsManager() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-1">First Name</label>
-                  <input required type="text" value={newBooking.first_name} onChange={e => setNewBooking({...newBooking, first_name: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none" />
+                  <input required type="text" value={newBooking.first_name} onChange={e => setNewBooking({...newBooking, first_name: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none" />
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-1">Last Name</label>
-                  <input required type="text" value={newBooking.last_name} onChange={e => setNewBooking({...newBooking, last_name: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none" />
+                  <input required type="text" value={newBooking.last_name} onChange={e => setNewBooking({...newBooking, last_name: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none" />
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-1">Email</label>
-                  <input required type="email" value={newBooking.email} onChange={e => setNewBooking({...newBooking, email: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none" />
+                  <input required type="email" value={newBooking.email} onChange={e => setNewBooking({...newBooking, email: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none" />
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-1">Phone</label>
-                  <input required type="tel" value={newBooking.phone} onChange={e => setNewBooking({...newBooking, phone: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none" />
+                  <input required type="tel" value={newBooking.phone} onChange={e => setNewBooking({...newBooking, phone: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none" />
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-1">Date</label>
-                  <input required type="date" value={newBooking.date} onChange={e => setNewBooking({...newBooking, date: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none" />
+                  <input required type="date" value={newBooking.date} onChange={e => setNewBooking({...newBooking, date: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none" />
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-1">Guests</label>
-                  <input required type="number" min="1" value={newBooking.guests} onChange={e => setNewBooking({...newBooking, guests: parseInt(e.target.value) || 1})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none" />
+                  <input required type="number" min="1" value={newBooking.guests} onChange={e => setNewBooking({...newBooking, guests: parseInt(e.target.value) || 1})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none" />
                 </div>
               </div>
               <div>
                 <label className="block text-sm font-bold text-gray-700 mb-1">Notes</label>
-                <textarea value={newBooking.notes} onChange={e => setNewBooking({...newBooking, notes: e.target.value})} rows={3} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none" placeholder="Any special requests or package details..."></textarea>
+                <textarea value={newBooking.notes} onChange={e => setNewBooking({...newBooking, notes: e.target.value})} rows={3} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none" placeholder="Any special requests or package details..."></textarea>
               </div>
               <div>
                 <label className="block text-sm font-bold text-gray-700 mb-1">Status</label>
-                <select value={newBooking.status} onChange={e => setNewBooking({...newBooking, status: e.target.value as any})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none">
+                <select value={newBooking.status} onChange={e => setNewBooking({...newBooking, status: e.target.value as any})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none">
                   <option value="pending">Pending</option>
                   <option value="confirmed">Confirmed</option>
                   <option value="cancelled">Cancelled</option>
@@ -565,7 +588,7 @@ export function BookingsManager() {
                 <button type="button" onClick={() => setIsAddingBooking(false)} className="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 font-bold hover:bg-gray-50 transition-colors">
                   Cancel
                 </button>
-                <button type="submit" disabled={isSubmitting} className="px-6 py-2 bg-[#E67A3A] text-white rounded-lg font-bold hover:bg-[#c9662d] transition-colors disabled:opacity-50">
+                <button type="submit" disabled={isSubmitting} className="px-6 py-2 bg-black text-white rounded-lg font-bold hover:bg-neutral-800 transition-colors disabled:opacity-50">
                   {isSubmitting ? 'Saving...' : 'Save Booking'}
                 </button>
               </div>

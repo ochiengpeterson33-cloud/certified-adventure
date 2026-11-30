@@ -93,7 +93,7 @@ export function DestinationsManager() {
         </div>
         <button 
           onClick={handleCreateNew}
-          className="bg-[#E67A3A] hover:bg-[#c9662d] text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors"
+          className="bg-black hover:bg-neutral-800 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors"
         >
           <Plus size={18} />
           <span>Add Destination</span>
@@ -106,7 +106,7 @@ export function DestinationsManager() {
             <div 
               key={dest.id} 
               className={`bg-white rounded-xl border-2 transition-all cursor-pointer overflow-hidden group ${
-                editingDest?.id === dest.id ? 'border-[#E67A3A] shadow-md' : 'border-gray-200 hover:border-gray-300 hover:shadow-sm'
+                editingDest?.id === dest.id ? 'border-black shadow-md' : 'border-gray-200 hover:border-gray-300 hover:shadow-sm'
               }`}
               onClick={() => {
                 setIsCreating(false);
@@ -136,7 +136,7 @@ export function DestinationsManager() {
               <div className="p-4">
                 <h3 className="font-bold text-lg text-gray-900 truncate">{dest.name}</h3>
                 <div className="flex items-center gap-1.5 text-sm text-gray-500 mt-1 truncate">
-                  <MapPin size={14} className="text-[#E67A3A] flex-shrink-0" />
+                  <MapPin size={14} className="text-black flex-shrink-0" />
                   {dest.county}, {dest.country}
                 </div>
               </div>
@@ -168,7 +168,7 @@ export function DestinationsManager() {
                     type="text"
                     value={editingDest.name}
                     onChange={(e) => setEditingDest({...editingDest, name: e.target.value})}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
                 
@@ -179,7 +179,7 @@ export function DestinationsManager() {
                       type="text"
                       value={editingDest.county}
                       onChange={(e) => setEditingDest({...editingDest, county: e.target.value})}
-                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                     />
                   </div>
                   <div>
@@ -188,7 +188,7 @@ export function DestinationsManager() {
                       type="text"
                       value={editingDest.country}
                       onChange={(e) => setEditingDest({...editingDest, country: e.target.value})}
-                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                     />
                   </div>
                 </div>
@@ -200,7 +200,7 @@ export function DestinationsManager() {
                     value={editingDest.hero_image || ''}
                     onChange={(e) => setEditingDest({...editingDest, hero_image: e.target.value})}
                     placeholder="https://..."
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                   <p className="text-xs text-gray-500 mt-1">Use Media Library to upload images and paste URL here.</p>
                 </div>
@@ -210,7 +210,7 @@ export function DestinationsManager() {
                   <textarea 
                     value={editingDest.description || ''}
                     onChange={(e) => setEditingDest({...editingDest, description: e.target.value})}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm h-32 resize-none"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm h-32 resize-none"
                   />
                 </div>
 
@@ -224,7 +224,7 @@ export function DestinationsManager() {
                   <button 
                     onClick={handleSave}
                     disabled={!editingDest.name}
-                    className="px-5 py-2.5 text-sm font-medium text-white bg-[#E67A3A] hover:bg-[#c9662d] disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2 shadow-sm"
+                    className="px-5 py-2.5 text-sm font-medium text-white bg-black hover:bg-neutral-800 disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2 shadow-sm"
                   >
                     <Save size={16} /> Save
                   </button>

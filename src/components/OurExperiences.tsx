@@ -5,6 +5,7 @@ import {
   useHomepageExperiences,
   parseExperiencesGlassConfig,
   computeExperiencesGlassStyles,
+  HomepageExperienceKey,
 } from '../hooks/useSupabaseData';
 import { useTheme } from '../contexts/ThemeContext';
 
@@ -103,66 +104,20 @@ const ExperienceVideo = ({ src }: { src: string }) => {
   );
 };
 
-const SectionBackgroundVideo = ({
-  src,
-  poster,
-  style,
-}: {
-  src: string;
-  poster?: string;
-  style?: React.CSSProperties;
-}) => {
-  const videoRef = React.useRef<HTMLVideoElement>(null);
-
-  React.useEffect(() => {
-    const el = videoRef.current;
-    if (!el) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          el.play().catch(() => {});
-        } else {
-          el.pause();
-        }
-      },
-      { threshold: 0.05 }
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [src]);
-
-  return (
-    <video
-      ref={videoRef}
-      src={src}
-      poster={poster || undefined}
-      style={style}
-      autoPlay
-      muted
-      loop
-      playsInline
-      className="w-full h-full object-cover object-center"
-    />
-  );
-};
-
 interface OurExperiencesProps {
   onOpenBookingModal?: (destination?: string, packageTitle?: string) => void;
+  visibleCards?: Partial<Record<HomepageExperienceKey, boolean>>;
 }
 
-export const OurExperiences: React.FC<OurExperiencesProps> = ({ onOpenBookingModal }) => {
+export const OurExperiences: React.FC<OurExperiencesProps> = ({ onOpenBookingModal, visibleCards }) => {
   const { data: dynamicImages } = useHomepageExperiences();
   const { isDark } = useTheme();
 
-  const bgType = dynamicImages?.section_bg_type;
-  const bgImage = dynamicImages?.section_bg_image;
-  const bgVideo = dynamicImages?.section_bg_video;
+  const visibleExperiences = experiences.filter((exp) =>
+    visibleCards ? visibleCards[exp.id as HomepageExperienceKey] !== false : true
+  );
 
-  const showSectionVideo = Boolean(bgVideo) && (bgType === 'video' || !bgType);
-  const showSectionImage = !showSectionVideo && Boolean(bgImage) && (bgType === 'image' || !bgType);
-  const hasCustomSectionBg = showSectionVideo || showSectionImage;
+  if (visibleExperiences.length === 0) return null;
 
   const glassConfig = parseExperiencesGlassConfig(dynamicImages);
   const glassStyles = computeExperiencesGlassStyles(glassConfig, isDark);
@@ -174,42 +129,11 @@ export const OurExperiences: React.FC<OurExperiencesProps> = ({ onOpenBookingMod
   return (
     <section
       id="experiences"
-      className="py-24 bg-[#F5F2EC] dark:bg-[#08121B] relative overflow-hidden font-['Poppins'] border-t border-slate-200 dark:border-[#E67A3A]/20 transition-colors duration-300"
+      className="py-12 sm:py-16 lg:py-20 bg-transparent relative overflow-hidden font-['Poppins'] transition-colors duration-300"
     >
-      {/* Admin-Configured Section Background Media (Video or Image) */}
-      {hasCustomSectionBg && (
-        <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
-          {showSectionVideo ? (
-            <SectionBackgroundVideo
-              src={bgVideo}
-              poster={bgImage}
-              style={{ filter: glassStyles.mediaFilter }}
-            />
-          ) : (
-            <img
-              src={bgImage}
-              alt="Explore Our Experiences background"
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              style={{ filter: glassStyles.mediaFilter }}
-              className="w-full h-full object-cover object-center"
-            />
-          )}
-          {/* Admin-leveled contrast scrim */}
-          <div
-            style={{ backgroundColor: glassStyles.sectionScrimColor }}
-            className="absolute inset-0 transition-colors duration-300"
-          />
-          {/* Top & bottom soft edge fade for seamless section transitions */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#F5F2EC]/90 via-transparent to-[#F5F2EC]/90 dark:from-[#08121B]/90 dark:via-transparent dark:to-[#08121B]/90" />
-        </div>
-      )}
-
-      {/* Atmospheric Depth Mesh (gives frosted glass visible refraction even without custom background media) */}
+      {/* Subtle atmospheric accent glow */}
       <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
-        <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-full sm:w-[860px] h-[340px] sm:h-[440px] bg-[#E67A3A]/20 dark:bg-[#E67A3A]/16 blur-[120px] rounded-full" />
-        <div className="absolute bottom-8 -left-24 w-[420px] h-[420px] bg-[#29492F]/14 dark:bg-[#29492F]/28 blur-[130px] rounded-full" />
-        <div className="absolute top-1/2 -right-24 w-[380px] h-[380px] bg-[#E67A3A]/15 dark:bg-[#FF6A00]/12 blur-[120px] rounded-full" />
+        <div className="absolute bottom-8 -left-24 w-[420px] h-[420px] bg-[#29492F]/10 dark:bg-[#29492F]/18 blur-[130px] rounded-full" />
       </div>
 
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 relative z-10">
@@ -226,7 +150,7 @@ export const OurExperiences: React.FC<OurExperiencesProps> = ({ onOpenBookingMod
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 lg:gap-8">
-          {experiences.map((exp, idx) => {
+          {visibleExperiences.map((exp, idx) => {
             const imgUrl = dynamicImages?.[exp.id];
             const videoUrl = dynamicImages?.[exp.id + '_video'];
             return (

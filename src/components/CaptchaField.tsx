@@ -205,15 +205,15 @@ export const CaptchaField: React.FC<CaptchaFieldProps> = ({
           effectiveTheme === 'dark' ? 'text-white/70' : 'text-slate-600'
         }`}
       >
-        <ShieldCheck className="w-3.5 h-3.5 text-[#FF6A00]" />
+        <ShieldCheck className={`w-3.5 h-3.5 ${effectiveTheme === 'dark' ? 'text-white' : 'text-black'}`} />
         <span>Security Verification</span>
       </div>
       {loadFailed ? (
         <div
           className={`p-3 rounded-xl border text-xs ${
             effectiveTheme === 'dark'
-              ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-              : 'bg-amber-50 border-amber-200 text-amber-800'
+              ? 'bg-white/10 border-white/25 text-white/90'
+              : 'bg-neutral-100 border-neutral-300 text-neutral-900'
           }`}
         >
           Unable to load the verification widget. Please refresh the page or disable browser content blockers.

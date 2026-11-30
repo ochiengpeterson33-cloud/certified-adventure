@@ -19,10 +19,10 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
         type="button"
         onClick={onClick}
         disabled={loading || disabled}
-        className="w-full min-h-[44px] px-4 rounded-full bg-white/[0.08] border border-white/25 hover:border-white/50 hover:bg-white/[0.15] active:scale-[0.99] text-white font-medium text-sm flex items-center justify-center gap-2.5 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6A00]/60"
+        className="w-full min-h-[46px] px-4 rounded-xl bg-white/85 dark:bg-white/[0.07] border border-slate-900/15 dark:border-white/18 hover:border-[#E67A3A]/70 hover:bg-white dark:hover:bg-white/[0.12] active:scale-[0.99] text-slate-900 dark:text-white font-['Poppins'] font-semibold text-sm flex items-center justify-center gap-2.5 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E67A3A]"
       >
         {loading ? (
-          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin shrink-0" />
+          <div className="w-4 h-4 border-2 border-[#E67A3A]/30 border-t-[#E67A3A] rounded-full animate-spin shrink-0" />
         ) : (
           <svg
             aria-hidden="true"
@@ -50,10 +50,12 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
         <span className="whitespace-nowrap">{loading ? 'Connecting to Google...' : label}</span>
       </button>
 
-      <div className="mt-3 mb-1 flex items-center gap-3" aria-hidden="true">
-        <div className="h-px flex-1 bg-white/15" />
-        <span className="text-xs text-white/60">or</span>
-        <div className="h-px flex-1 bg-white/15" />
+      <div className="mt-4 mb-1 flex items-center gap-3" aria-hidden="true">
+        <div className="h-px flex-1 bg-slate-900/12 dark:bg-white/15" />
+        <span className="text-xs font-medium text-slate-500 dark:text-[#F4E8D2]/55">
+          or with email
+        </span>
+        <div className="h-px flex-1 bg-slate-900/12 dark:bg-white/15" />
       </div>
     </div>
   );

@@ -1,7 +1,13 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { X, ChevronLeft, ChevronRight, Maximize2, Sparkles, Image as ImageIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useGallery } from '../hooks/useSupabaseData';
+import {
+  useGallery,
+  useGalleryTheme,
+  parseExperiencesGlassConfig,
+  computeExperiencesGlassStyles,
+} from '../hooks/useSupabaseData';
+import { useTheme } from '../contexts/ThemeContext';
 
 interface GalleryPhoto {
   id: string;
@@ -15,9 +21,14 @@ type FilterCategory = 'All' | 'Events' | 'Crowd' | 'Moments' | 'Backstage';
 
 export const GalleryMasonry: React.FC = () => {
   const { data: dbGallery, isLoading } = useGallery();
+  const { data: galleryTheme } = useGalleryTheme();
+  const { isDark } = useTheme();
   const [activeFilter, setActiveFilter] = useState<FilterCategory>('All');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [showAllPhotos, setShowAllPhotos] = useState<boolean>(false);
+
+  const glassConfig = parseExperiencesGlassConfig(galleryTheme);
+  const glassStyles = computeExperiencesGlassStyles(glassConfig, isDark);
 
   // Touch tracking for mobile swipe navigation in lightbox
   const touchStartXRef = useRef<number | null>(null);
@@ -139,63 +150,57 @@ export const GalleryMasonry: React.FC = () => {
   };
 
   return (
-    <section id="gallery" className="py-16 sm:py-20 lg:py-28 bg-white dark:bg-[#060C13] relative overflow-hidden border-t border-slate-200 dark:border-white/5 transition-colors duration-300">
-      {/* Subtle atmospheric ambient glow */}
-      <div className="absolute top-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 w-[350px] sm:w-[500px] h-[350px] sm:h-[500px] bg-[#FF6A00]/5 rounded-full blur-[100px] sm:blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-10 right-1/4 w-[300px] sm:w-[400px] h-[300px] sm:h-[400px] bg-[#FF6A00]/5 rounded-full blur-[90px] sm:blur-[100px] pointer-events-none" />
+    <section
+      id="gallery"
+      className="py-12 sm:py-16 lg:py-20 bg-transparent relative overflow-hidden transition-colors duration-300 font-['Poppins']"
+    >
+      {/* Subtle atmospheric accent glow */}
+      <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
+        <div className="absolute bottom-10 right-1/4 w-[300px] sm:w-[400px] h-[300px] sm:h-[400px] bg-[#29492F]/10 dark:bg-[#29492F]/18 rounded-full blur-[100px] sm:blur-[120px]" />
+      </div>
 
-      {/* 16px horizontal page padding (px-4) */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
-        {/* =========================================================================
-            1. GALLERY HEADING AT THE TOP
-            - Clean responsive typography scaling seamlessly from 320px up to 4K
-            - "Energy" styled with distinct script typeface
-            ========================================================================= */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between mb-8 sm:mb-12 lg:mb-16 gap-5 pb-6 border-b border-slate-200 dark:border-white/5">
+        {/* 1. GALLERY HEADING */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between mb-6 sm:mb-8 lg:mb-10 gap-4 sm:gap-5">
           <div className="max-w-2xl">
-            {/* Small uppercase label */}
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-50 dark:bg-white/5 border border-orange-200 dark:border-white/10 text-[#FF6A00] text-[11px] sm:text-xs font-bold tracking-widest uppercase mb-3.5 sm:mb-4">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#FF6A00] animate-pulse" />
-              EVENT GALLERY
-            </div>
+            <span className="block text-[#D85A17] dark:text-[#FF9E64] text-[11px] sm:text-xs font-bold tracking-[0.2em] uppercase mb-2.5">
+              Event Gallery
+            </span>
 
-            {/* Large heading with distinctive handwritten "Energy" */}
-            <h2 className="font-['Poppins'] font-black text-2xl xs:text-3xl sm:text-4xl lg:text-5xl xl:text-6xl text-slate-900 dark:text-white tracking-tight leading-[1.15] uppercase break-words">
-              The Night <span className="text-[#FF6A00] font-light">•</span> The People <span className="text-[#FF6A00] font-light">•</span>{' '}
-              <span className="font-['Caveat',cursive] italic font-bold text-[#FF6A00] text-[1.2em] lowercase capitalize inline-block -rotate-1 tracking-normal select-none">
+            <h2 className="font-['Poppins'] font-black text-[clamp(1.65rem,4vw+0.6rem,3.75rem)] text-slate-900 dark:text-[#F4E8D2] tracking-tight leading-[1.15] uppercase break-words">
+              The Night <span className="text-[#E67A3A] font-light">•</span> The People <span className="text-[#E67A3A] font-light">•</span>{' '}
+              <span className="font-['Caveat',cursive] italic font-bold text-gradient-orange text-[1.2em] lowercase capitalize inline-block -rotate-1 tracking-normal select-none">
                 Energy
               </span>
             </h2>
           </div>
 
-          {/* Short supporting description */}
           <div className="max-w-md lg:text-right">
-            <p className="text-slate-600 dark:text-white/70 text-xs sm:text-sm lg:text-base font-normal leading-relaxed">
+            <p className="text-slate-700 dark:text-[#F4E8D2]/85 text-xs sm:text-sm lg:text-base font-medium leading-relaxed">
               Real moments. Unfiltered vibes. A gallery of the people, the culture and the energy that make it all happen.
             </p>
           </div>
         </div>
 
-        {/* =========================================================================
-            2. HORIZONTALLY SCROLLABLE FILTER BUTTONS (Mobile Friendly)
-            - Smooth touch scrolling on mobile without creating page overflow
-            ========================================================================= */}
-        <div className="w-full overflow-hidden mb-7 sm:mb-10">
+        {/* 2. FILTER BUTTONS */}
+        <div className="w-full overflow-hidden mb-6 sm:mb-9">
           <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto pb-2 scrollbar-none touch-pan-x">
             {(['All', 'Events', 'Crowd', 'Moments', 'Backstage'] as FilterCategory[]).map((tab) => {
               const isActive = activeFilter === tab;
               return (
                 <button
                   key={tab}
+                  type="button"
                   onClick={() => {
                     setActiveFilter(tab);
                     setShowAllPhotos(false);
                   }}
-                  className={`px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold uppercase tracking-wider transition-all duration-300 whitespace-nowrap cursor-pointer shrink-0 select-none ${
+                  style={!isActive ? glassStyles.cardStyle : undefined}
+                  className={`min-h-[42px] px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold uppercase tracking-wider transition-all duration-300 whitespace-nowrap cursor-pointer shrink-0 select-none border ${
                     isActive
-                      ? 'bg-[#FF6A00] text-white shadow-lg shadow-[#FF6A00]/25 scale-105'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 border border-slate-200 dark:bg-white/5 dark:hover:bg-white/10 dark:text-white/70 dark:hover:text-white dark:border-white/10'
+                      ? 'bg-gradient-to-r from-[#E67A3A] to-[#FF6A00] text-white shadow-md shadow-[#E67A3A]/25 border-[#E67A3A]'
+                      : 'text-slate-800 dark:text-white/90 hover:border-[#E67A3A]/60'
                   }`}
                 >
                   {tab}
@@ -205,36 +210,19 @@ export const GalleryMasonry: React.FC = () => {
           </div>
         </div>
 
-        {/* =========================================================================
-            MOBILE LAYOUT (< 768px):
-            Hierarchical 2-column mobile architecture:
-            FEATURED (Full width)
-            ↓
-            PHOTO 2 | PHOTO 3 (2 columns)
-            ↓
-            PHOTO 4 | PHOTO 5 (2 columns)
-            ↓
-            WIDE PHOTO (Full width)
-            ↓
-            PHOTO 7 (Full width)
-            - 10–12px spacing between images (gap-2.5 on xs, gap-3 on sm)
-            - 16px horizontal page padding
-            - Consistent 16–18px rounded corners (rounded-2xl)
-            - No distorted images, no horizontal page scrolling, no tiny images
-            ========================================================================= */}
         {isLoading ? (
           <div className="py-16 flex justify-center">
-            <div className="w-10 h-10 border-4 border-[#FF6A00] border-t-transparent rounded-full animate-spin" />
+            <div className="w-10 h-10 border-4 border-[#E67A3A] border-t-transparent rounded-full animate-spin" />
           </div>
         ) : filteredPhotos.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/5 p-10 text-center">
-            <ImageIcon className="w-10 h-10 text-[#FF6A00] mx-auto mb-3 opacity-80" />
+          <div style={glassStyles.cardStyle} className="rounded-2xl border p-10 text-center transition-all duration-300">
+            <ImageIcon className="w-10 h-10 text-[#E67A3A] mx-auto mb-3 opacity-85" />
             <p className="text-slate-900 dark:text-white font-bold text-base mb-1">
               {processedPhotos.length === 0
                 ? 'No gallery photos published yet'
                 : `No photos in ${activeFilter} right now`}
             </p>
-            <p className="text-slate-500 dark:text-white/60 text-sm font-['Inter',sans-serif] mb-4">
+            <p style={{ color: glassStyles.descriptionColor }} className="text-sm font-['Inter',sans-serif] mb-4">
               {processedPhotos.length === 0
                 ? 'Photos uploaded in the Admin Gallery Manager will appear right here.'
                 : 'Switch filter tabs to view all uploaded event photos.'}
@@ -243,7 +231,7 @@ export const GalleryMasonry: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveFilter('All')}
-                className="px-5 py-2.5 rounded-xl bg-[#FF6A00] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#E67A3A] to-[#FF6A00] text-white text-xs font-bold uppercase tracking-wider cursor-pointer border border-white/25 shadow-md"
               >
                 Show All Photos
               </button>
@@ -251,350 +239,177 @@ export const GalleryMasonry: React.FC = () => {
           </div>
         ) : (
         <>
-        <div className="grid md:hidden grid-cols-2 gap-2.5 sm:gap-3">
-          {/* 1. FEATURED PHOTOGRAPH (Col-span-2: Occupies almost full available width) */}
+        {/* MOBILE EDITORIAL BENTO (< 768px) */}
+        <div className="grid md:hidden grid-cols-6 gap-2.5 sm:gap-3">
+          {/* 1. FEATURED PHOTOGRAPH */}
           {editorialSlots[0] && (
             <div
               onClick={() => openLightboxAt(editorialSlots[0])}
-              className="col-span-2 h-[290px] xs:h-[330px] sm:h-[380px] relative rounded-2xl overflow-hidden group cursor-pointer bg-black/40 shadow-xl border border-white/5"
+              style={glassStyles.cardStyle}
+              className="col-span-6 h-[228px] sm:h-[298px] p-1.5 rounded-2xl sm:rounded-3xl border group cursor-pointer transition-all duration-300"
             >
-              <img
-                loading="eager"
-                src={editorialSlots[0].image_url}
-                alt={editorialSlots[0].title}
-                style={{ objectPosition: editorialSlots[0].objectPosition || 'center 32%' }}
-                className="w-full h-full object-cover active:scale-95 transition-transform duration-300"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent pointer-events-none" />
+              <div className="relative w-full h-full rounded-[14px] sm:rounded-[20px] overflow-hidden bg-black/40">
+                <img
+                  loading="eager"
+                  src={editorialSlots[0].image_url}
+                  alt={editorialSlots[0].title}
+                  referrerPolicy="no-referrer"
+                  style={{ objectPosition: editorialSlots[0].objectPosition || 'center 32%' }}
+                  className="w-full h-full object-cover active:scale-95 transition-transform duration-300"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
 
-              {/* Featured Badge */}
-              <div className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/20 text-[#FF6A00] text-[10px] font-black uppercase tracking-wider shadow-md">
-                <Sparkles className="w-3 h-3" />
-                FEATURED
-              </div>
-
-              {/* Title & Category */}
-              <div className="absolute bottom-4 left-4 right-4">
-                <span className="text-[#FF6A00] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
-                  {editorialSlots[0].category}
-                </span>
-                <h3 className="text-white text-lg xs:text-xl font-black uppercase tracking-tight line-clamp-1 drop-shadow-md">
-                  {editorialSlots[0].title}
-                </h3>
-              </div>
-            </div>
-          )}
-
-          {/* 2. PHOTO 2 | PHOTO 3 (2-column row) */}
-          {editorialSlots[1] && (
-            <div
-              onClick={() => openLightboxAt(editorialSlots[1])}
-              className="col-span-1 h-[190px] xs:h-[220px] sm:h-[250px] relative rounded-2xl overflow-hidden group cursor-pointer bg-black/40 shadow-md border border-white/5"
-            >
-              <img
-                loading="lazy"
-                src={editorialSlots[1].image_url}
-                alt={editorialSlots[1].title}
-                style={{ objectPosition: editorialSlots[1].objectPosition || 'center 25%' }}
-                className="w-full h-full object-cover active:scale-95 transition-transform duration-300"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-80 pointer-events-none" />
-              <div className="absolute bottom-3 left-3 right-3">
-                <span className="text-[#FF6A00] text-[9px] font-bold uppercase tracking-wider block mb-0.5">
-                  {editorialSlots[1].category}
-                </span>
-                <p className="text-white text-xs xs:text-sm font-bold uppercase tracking-tight line-clamp-1">
-                  {editorialSlots[1].title}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {editorialSlots[2] && (
-            <div
-              onClick={() => openLightboxAt(editorialSlots[2])}
-              className="col-span-1 h-[190px] xs:h-[220px] sm:h-[250px] relative rounded-2xl overflow-hidden group cursor-pointer bg-black/40 shadow-md border border-white/5"
-            >
-              <img
-                loading="lazy"
-                src={editorialSlots[2].image_url}
-                alt={editorialSlots[2].title}
-                style={{ objectPosition: editorialSlots[2].objectPosition || 'center 25%' }}
-                className="w-full h-full object-cover active:scale-95 transition-transform duration-300"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-80 pointer-events-none" />
-              <div className="absolute bottom-3 left-3 right-3">
-                <span className="text-[#FF6A00] text-[9px] font-bold uppercase tracking-wider block mb-0.5">
-                  {editorialSlots[2].category}
-                </span>
-                <p className="text-white text-xs xs:text-sm font-bold uppercase tracking-tight line-clamp-1">
-                  {editorialSlots[2].title}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* 3. PHOTO 4 | PHOTO 5 (2-column row) */}
-          {editorialSlots[3] && (
-            <div
-              onClick={() => openLightboxAt(editorialSlots[3])}
-              className="col-span-1 h-[190px] xs:h-[220px] sm:h-[250px] relative rounded-2xl overflow-hidden group cursor-pointer bg-black/40 shadow-md border border-white/5"
-            >
-              <img
-                loading="lazy"
-                src={editorialSlots[3].image_url}
-                alt={editorialSlots[3].title}
-                style={{ objectPosition: editorialSlots[3].objectPosition || 'center 28%' }}
-                className="w-full h-full object-cover active:scale-95 transition-transform duration-300"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-80 pointer-events-none" />
-              <div className="absolute bottom-3 left-3 right-3">
-                <span className="text-[#FF6A00] text-[9px] font-bold uppercase tracking-wider block mb-0.5">
-                  {editorialSlots[3].category}
-                </span>
-                <p className="text-white text-xs xs:text-sm font-bold uppercase tracking-tight line-clamp-1">
-                  {editorialSlots[3].title}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {editorialSlots[4] && (
-            <div
-              onClick={() => openLightboxAt(editorialSlots[4])}
-              className="col-span-1 h-[190px] xs:h-[220px] sm:h-[250px] relative rounded-2xl overflow-hidden group cursor-pointer bg-black/40 shadow-md border border-white/5"
-            >
-              <img
-                loading="lazy"
-                src={editorialSlots[4].image_url}
-                alt={editorialSlots[4].title}
-                style={{ objectPosition: editorialSlots[4].objectPosition || 'center 25%' }}
-                className="w-full h-full object-cover active:scale-95 transition-transform duration-300"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-80 pointer-events-none" />
-              <div className="absolute bottom-3 left-3 right-3">
-                <span className="text-[#FF6A00] text-[9px] font-bold uppercase tracking-wider block mb-0.5">
-                  {editorialSlots[4].category}
-                </span>
-                <p className="text-white text-xs xs:text-sm font-bold uppercase tracking-tight line-clamp-1">
-                  {editorialSlots[4].title}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* 4. WIDE PHOTO (Photo 6: Spans full width across both columns) */}
-          {editorialSlots[5] && (
-            <div
-              onClick={() => openLightboxAt(editorialSlots[5])}
-              className="col-span-2 h-[200px] xs:h-[230px] sm:h-[260px] relative rounded-2xl overflow-hidden group cursor-pointer bg-black/40 shadow-lg border border-white/5"
-            >
-              <img
-                loading="lazy"
-                src={editorialSlots[5].image_url}
-                alt={editorialSlots[5].title}
-                style={{ objectPosition: editorialSlots[5].objectPosition || 'center 35%' }}
-                className="w-full h-full object-cover active:scale-95 transition-transform duration-300"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
-              <div className="absolute bottom-3.5 left-4 right-4 flex items-center justify-between">
-                <div>
-                  <span className="text-[#FF6A00] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
-                    {editorialSlots[5].category}
-                  </span>
-                  <h4 className="text-white text-sm xs:text-base font-black uppercase tracking-tight line-clamp-1">
-                    {editorialSlots[5].title}
-                  </h4>
+                <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/75 backdrop-blur-md border border-white/20 text-white text-[10px] font-black uppercase tracking-wider shadow-md">
+                  <Sparkles className="w-3 h-3 text-[#FF9E64]" />
+                  FEATURED HIGHLIGHT
                 </div>
-                <span className="text-white/50 text-[10px] font-mono tracking-widest uppercase hidden xs:inline-block">
-                  Panoramic
-                </span>
+
+                <div className="absolute top-3 right-3 w-8 h-8 rounded-lg bg-black/55 backdrop-blur-md border border-white/20 flex items-center justify-center text-white/90">
+                  <Maximize2 className="w-3.5 h-3.5" />
+                </div>
+
+                <div className="absolute bottom-3 left-3.5 right-3.5">
+                  <span className="text-[#FF9E64] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
+                    {editorialSlots[0].category}
+                  </span>
+                  <h3 className="text-white text-base sm:text-xl font-black uppercase tracking-tight line-clamp-1 drop-shadow-md">
+                    {editorialSlots[0].title}
+                  </h3>
+                </div>
               </div>
             </div>
           )}
 
-          {/* 5. PHOTO 7 (Spans full width across both columns) */}
-          {editorialSlots[6] && (
-            <div
-              onClick={() => openLightboxAt(editorialSlots[6])}
-              className="col-span-2 h-[200px] xs:h-[230px] sm:h-[260px] relative rounded-2xl overflow-hidden group cursor-pointer bg-black/40 shadow-lg border border-white/5"
-            >
-              <img
-                loading="lazy"
-                src={editorialSlots[6].image_url}
-                alt={editorialSlots[6].title}
-                style={{ objectPosition: editorialSlots[6].objectPosition || 'center 25%' }}
-                className="w-full h-full object-cover active:scale-95 transition-transform duration-300"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
-              <div className="absolute bottom-3.5 left-4 right-4">
-                <span className="text-[#FF6A00] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
-                  {editorialSlots[6].category}
-                </span>
-                <p className="text-white text-sm xs:text-base font-black uppercase tracking-tight line-clamp-1">
-                  {editorialSlots[6].title}
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* =========================================================================
-            TABLET LAYOUT (768px - 1023px):
-            Refined 2-column visual hierarchy with comfortable tablet spacing
-            ========================================================================= */}
-        <div className="hidden md:grid lg:hidden grid-cols-2 gap-4">
-          {/* Featured Large */}
-          {editorialSlots[0] && (
-            <div
-              onClick={() => openLightboxAt(editorialSlots[0])}
-              className="col-span-2 h-[420px] relative rounded-3xl overflow-hidden group cursor-pointer bg-black/40 shadow-2xl border border-white/5"
-            >
-              <img
-                loading="eager"
-                src={editorialSlots[0].image_url}
-                alt={editorialSlots[0].title}
-                style={{ objectPosition: editorialSlots[0].objectPosition || 'center 32%' }}
-                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
-              <div className="absolute top-5 left-5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[#FF6A00] text-xs font-black tracking-wider uppercase">
-                <Sparkles className="w-3.5 h-3.5" />
-                FEATURED HIGHLIGHT
-              </div>
-              <div className="absolute bottom-6 left-6 right-6">
-                <span className="text-[#FF6A00] text-xs font-bold uppercase tracking-wider block mb-1">
-                  {editorialSlots[0].category}
-                </span>
-                <h3 className="text-white text-2xl font-black uppercase tracking-tight">
-                  {editorialSlots[0].title}
-                </h3>
-              </div>
-            </div>
-          )}
-
-          {/* Grid Pairs */}
+          {/* 2. PHOTO 2 - PHOTO 5 */}
           {editorialSlots.slice(1, 5).map((photo) => (
             <div
               key={photo.id}
               onClick={() => openLightboxAt(photo)}
-              className="col-span-1 h-[250px] relative rounded-2xl overflow-hidden group cursor-pointer bg-black/40 shadow-lg border border-white/5"
+              style={glassStyles.cardStyle}
+              className="col-span-3 h-[150px] sm:h-[200px] p-1 sm:p-1.5 rounded-2xl border group cursor-pointer transition-all duration-300"
             >
-              <img
-                loading="lazy"
-                src={photo.image_url}
-                alt={photo.title}
-                style={{ objectPosition: photo.objectPosition || 'center 25%' }}
-                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-60 group-hover:opacity-85 transition-opacity pointer-events-none" />
-              <div className="absolute bottom-4 left-4 right-4">
-                <span className="text-[#FF6A00] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
-                  {photo.category}
-                </span>
-                <p className="text-white text-sm font-bold uppercase tracking-tight line-clamp-1">
-                  {photo.title}
-                </p>
+              <div className="relative w-full h-full rounded-xl overflow-hidden bg-black/40">
+                <img
+                  loading="lazy"
+                  src={photo.image_url}
+                  alt={photo.title}
+                  referrerPolicy="no-referrer"
+                  style={{ objectPosition: photo.objectPosition || 'center 25%' }}
+                  className="w-full h-full object-cover active:scale-95 transition-transform duration-300"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-80 pointer-events-none" />
+                <div className="absolute bottom-2.5 left-2.5 right-2.5">
+                  <span className="text-[#FF9E64] text-[9px] font-bold uppercase tracking-wider block mb-0.5">
+                    {photo.category}
+                  </span>
+                  <p className="text-white text-xs sm:text-sm font-bold uppercase tracking-tight line-clamp-1">
+                    {photo.title}
+                  </p>
+                </div>
               </div>
             </div>
           ))}
 
-          {/* Wide Photo */}
+          {/* 3. BOTTOM PANORAMIC ROW */}
           {editorialSlots[5] && (
             <div
               onClick={() => openLightboxAt(editorialSlots[5])}
-              className="col-span-2 h-[260px] relative rounded-2xl overflow-hidden group cursor-pointer bg-black/40 shadow-lg border border-white/5"
+              style={glassStyles.cardStyle}
+              className={`${editorialSlots[6] ? 'col-span-4' : 'col-span-6'} h-[160px] sm:h-[210px] p-1 sm:p-1.5 rounded-2xl border group cursor-pointer transition-all duration-300`}
             >
-              <img
-                loading="lazy"
-                src={editorialSlots[5].image_url}
-                alt={editorialSlots[5].title}
-                style={{ objectPosition: editorialSlots[5].objectPosition || 'center 35%' }}
-                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-60 pointer-events-none" />
-              <div className="absolute bottom-4 left-4 right-4">
-                <span className="text-[#FF6A00] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
-                  {editorialSlots[5].category}
-                </span>
-                <p className="text-white text-base font-bold uppercase tracking-tight">
-                  {editorialSlots[5].title}
-                </p>
+              <div className="relative w-full h-full rounded-xl overflow-hidden bg-black/40">
+                <img
+                  loading="lazy"
+                  src={editorialSlots[5].image_url}
+                  alt={editorialSlots[5].title}
+                  referrerPolicy="no-referrer"
+                  style={{ objectPosition: editorialSlots[5].objectPosition || 'center 35%' }}
+                  className="w-full h-full object-cover active:scale-95 transition-transform duration-300"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
+                <div className="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[#FF9E64] text-[9px] sm:text-[10px] font-bold uppercase tracking-wider block mb-0.5">
+                      {editorialSlots[5].category}
+                    </span>
+                    <h4 className="text-white text-xs sm:text-sm font-black uppercase tracking-tight line-clamp-1">
+                      {editorialSlots[5].title}
+                    </h4>
+                  </div>
+                  <span className="text-white/60 text-[9px] font-mono tracking-widest uppercase shrink-0 hidden sm:inline-block">
+                    Panoramic View
+                  </span>
+                </div>
               </div>
             </div>
           )}
 
-          {/* 7th Photo */}
           {editorialSlots[6] && (
             <div
               onClick={() => openLightboxAt(editorialSlots[6])}
-              className="col-span-2 h-[260px] relative rounded-2xl overflow-hidden group cursor-pointer bg-black/40 shadow-lg border border-white/5"
+              style={glassStyles.cardStyle}
+              className="col-span-2 h-[160px] sm:h-[210px] p-1 sm:p-1.5 rounded-2xl border group cursor-pointer transition-all duration-300"
             >
-              <img
-                loading="lazy"
-                src={editorialSlots[6].image_url}
-                alt={editorialSlots[6].title}
-                style={{ objectPosition: editorialSlots[6].objectPosition || 'center 25%' }}
-                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-60 pointer-events-none" />
-              <div className="absolute bottom-4 left-4 right-4">
-                <span className="text-[#FF6A00] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
-                  {editorialSlots[6].category}
-                </span>
-                <p className="text-white text-base font-bold uppercase tracking-tight">
-                  {editorialSlots[6].title}
-                </p>
+              <div className="relative w-full h-full rounded-xl overflow-hidden bg-black/40">
+                <img
+                  loading="lazy"
+                  src={editorialSlots[6].image_url}
+                  alt={editorialSlots[6].title}
+                  referrerPolicy="no-referrer"
+                  style={{ objectPosition: editorialSlots[6].objectPosition || 'center 25%' }}
+                  className="w-full h-full object-cover active:scale-95 transition-transform duration-300"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
+                <div className="absolute bottom-2.5 left-2.5 right-2.5">
+                  <span className="text-[#FF9E64] text-[9px] font-bold uppercase tracking-wider block mb-0.5">
+                    {editorialSlots[6].category}
+                  </span>
+                  <p className="text-white text-xs font-bold uppercase tracking-tight line-clamp-1">
+                    {editorialSlots[6].title}
+                  </p>
+                </div>
               </div>
             </div>
           )}
         </div>
 
-        {/* =========================================================================
-            DESKTOP LAYOUT (1024px+): Exact Editorial Grid Matching Reference Diagram
-            ┌───────────────────────────────┬───────────────┬───────────────┐
-            │                               │   PHOTO 2     │   PHOTO 3     │
-            │        FEATURED PHOTO         ├───────────────┼───────────────┤
-            │        LARGE                  │   PHOTO 4     │   PHOTO 5     │
-            ├───────────────────────────────┴───────────────┼───────────────┤
-            │              PHOTO 6 / WIDE                   │   PHOTO 7     │
-            └───────────────────────────────────────────────┴───────────────┘
-            ========================================================================= */}
-        <div className="hidden lg:grid grid-cols-4 grid-rows-3 gap-4 h-[750px] xl:h-[820px]">
+        {/* TABLET & DESKTOP EDITORIAL BENTO (768px+): Exact 4-Column x 3-Row Editorial Grid */}
+        <div className="hidden md:grid grid-cols-4 grid-rows-3 gap-3 md:gap-4 md:h-[520px] lg:h-[750px] xl:h-[820px]">
           {/* PHOTO 1: LARGE FEATURED PHOTO (Col 1-2, Rows 1-2) */}
           {editorialSlots[0] && (
             <div
               onClick={() => openLightboxAt(editorialSlots[0])}
-              className="lg:col-start-1 lg:col-span-2 lg:row-start-1 lg:row-span-2 relative rounded-3xl overflow-hidden group cursor-pointer bg-black/40 shadow-2xl transition-all duration-300 border border-white/5"
+              style={glassStyles.cardStyle}
+              className="md:col-start-1 md:col-span-2 md:row-start-1 md:row-span-2 p-1.5 lg:p-2 rounded-3xl border group cursor-pointer transition-all duration-300"
             >
-              <img
-                loading="eager"
-                src={editorialSlots[0].image_url}
-                alt={editorialSlots[0].title}
-                style={{ objectPosition: editorialSlots[0].objectPosition || 'center 32%' }}
-                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent transition-opacity duration-300 opacity-60 group-hover:opacity-90 pointer-events-none" />
+              <div className="relative w-full h-full rounded-[18px] lg:rounded-[20px] overflow-hidden bg-black/40">
+                <img
+                  loading="eager"
+                  src={editorialSlots[0].image_url}
+                  alt={editorialSlots[0].title}
+                  referrerPolicy="no-referrer"
+                  style={{ objectPosition: editorialSlots[0].objectPosition || 'center 32%' }}
+                  className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent transition-opacity duration-300 opacity-60 group-hover:opacity-90 pointer-events-none" />
 
-              {/* Featured Badge */}
-              <div className="absolute top-5 left-5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[#FF6A00] text-xs font-black tracking-wider uppercase shadow-md">
-                <Sparkles className="w-3.5 h-3.5" />
-                FEATURED HIGHLIGHT
-              </div>
+                <div className="absolute top-3.5 left-3.5 lg:top-4 lg:left-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/65 backdrop-blur-md border border-white/20 text-white text-[11px] lg:text-xs font-black tracking-wider uppercase shadow-md">
+                  <Sparkles className="w-3.5 h-3.5 text-[#FF9E64]" />
+                  FEATURED HIGHLIGHT
+                </div>
 
-              {/* Expand Icon */}
-              <div className="absolute top-5 right-5 w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 hover:text-white hover:scale-110">
-                <Maximize2 className="w-4 h-4" />
-              </div>
+                <div className="absolute top-3.5 right-3.5 lg:top-4 lg:right-4 w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-black/55 backdrop-blur-md border border-white/20 flex items-center justify-center text-white/85 opacity-0 group-hover:opacity-100 transition-opacity duration-300 hover:text-white hover:scale-110">
+                  <Maximize2 className="w-4 h-4" />
+                </div>
 
-              {/* Title & Caption */}
-              <div className="absolute bottom-6 left-6 right-6">
-                <span className="text-[#FF6A00] text-xs font-bold uppercase tracking-wider block mb-1">
-                  {editorialSlots[0].category}
-                </span>
-                <h3 className="text-white text-xl xl:text-2xl font-black uppercase tracking-tight line-clamp-1 drop-shadow-md">
-                  {editorialSlots[0].title}
-                </h3>
+                <div className="absolute bottom-4 left-4 right-4 lg:bottom-5 lg:left-5 lg:right-5">
+                  <span className="text-[#FF9E64] text-xs font-bold uppercase tracking-wider block mb-1">
+                    {editorialSlots[0].category}
+                  </span>
+                  <h3 className="text-white text-lg lg:text-xl xl:text-2xl font-black uppercase tracking-tight line-clamp-1 drop-shadow-md">
+                    {editorialSlots[0].title}
+                  </h3>
+                </div>
               </div>
             </div>
           )}
@@ -603,23 +418,27 @@ export const GalleryMasonry: React.FC = () => {
           {editorialSlots[1] && (
             <div
               onClick={() => openLightboxAt(editorialSlots[1])}
-              className="lg:col-start-3 lg:col-span-1 lg:row-start-1 lg:row-span-1 relative rounded-3xl overflow-hidden group cursor-pointer bg-black/40 shadow-xl transition-all duration-300 border border-white/5"
+              style={glassStyles.cardStyle}
+              className="md:col-start-3 md:col-span-1 md:row-start-1 md:row-span-1 p-1.5 rounded-2xl lg:rounded-3xl border group cursor-pointer transition-all duration-300"
             >
-              <img
-                loading="lazy"
-                src={editorialSlots[1].image_url}
-                alt={editorialSlots[1].title}
-                style={{ objectPosition: editorialSlots[1].objectPosition || 'center 25%' }}
-                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-50 group-hover:opacity-80 transition-opacity duration-300 pointer-events-none" />
-              <div className="absolute bottom-4 left-4 right-4">
-                <span className="text-[#FF6A00] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
-                  {editorialSlots[1].category}
-                </span>
-                <p className="text-white text-sm font-bold uppercase tracking-tight line-clamp-1">
-                  {editorialSlots[1].title}
-                </p>
+              <div className="relative w-full h-full rounded-[12px] lg:rounded-[18px] overflow-hidden bg-black/40">
+                <img
+                  loading="lazy"
+                  src={editorialSlots[1].image_url}
+                  alt={editorialSlots[1].title}
+                  referrerPolicy="no-referrer"
+                  style={{ objectPosition: editorialSlots[1].objectPosition || 'center 25%' }}
+                  className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-50 group-hover:opacity-80 transition-opacity duration-300 pointer-events-none" />
+                <div className="absolute bottom-3 left-3.5 right-3.5 lg:bottom-3.5 lg:left-4 lg:right-4">
+                  <span className="text-[#FF9E64] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
+                    {editorialSlots[1].category}
+                  </span>
+                  <p className="text-white text-xs lg:text-sm font-bold uppercase tracking-tight line-clamp-1">
+                    {editorialSlots[1].title}
+                  </p>
+                </div>
               </div>
             </div>
           )}
@@ -628,23 +447,27 @@ export const GalleryMasonry: React.FC = () => {
           {editorialSlots[2] && (
             <div
               onClick={() => openLightboxAt(editorialSlots[2])}
-              className="lg:col-start-4 lg:col-span-1 lg:row-start-1 lg:row-span-1 relative rounded-3xl overflow-hidden group cursor-pointer bg-black/40 shadow-xl transition-all duration-300 border border-white/5"
+              style={glassStyles.cardStyle}
+              className="md:col-start-4 md:col-span-1 md:row-start-1 md:row-span-1 p-1.5 rounded-2xl lg:rounded-3xl border group cursor-pointer transition-all duration-300"
             >
-              <img
-                loading="lazy"
-                src={editorialSlots[2].image_url}
-                alt={editorialSlots[2].title}
-                style={{ objectPosition: editorialSlots[2].objectPosition || 'center 25%' }}
-                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-50 group-hover:opacity-80 transition-opacity duration-300 pointer-events-none" />
-              <div className="absolute bottom-4 left-4 right-4">
-                <span className="text-[#FF6A00] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
-                  {editorialSlots[2].category}
-                </span>
-                <p className="text-white text-sm font-bold uppercase tracking-tight line-clamp-1">
-                  {editorialSlots[2].title}
-                </p>
+              <div className="relative w-full h-full rounded-[12px] lg:rounded-[18px] overflow-hidden bg-black/40">
+                <img
+                  loading="lazy"
+                  src={editorialSlots[2].image_url}
+                  alt={editorialSlots[2].title}
+                  referrerPolicy="no-referrer"
+                  style={{ objectPosition: editorialSlots[2].objectPosition || 'center 25%' }}
+                  className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-50 group-hover:opacity-80 transition-opacity duration-300 pointer-events-none" />
+                <div className="absolute bottom-3 left-3.5 right-3.5 lg:bottom-3.5 lg:left-4 lg:right-4">
+                  <span className="text-[#FF9E64] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
+                    {editorialSlots[2].category}
+                  </span>
+                  <p className="text-white text-xs lg:text-sm font-bold uppercase tracking-tight line-clamp-1">
+                    {editorialSlots[2].title}
+                  </p>
+                </div>
               </div>
             </div>
           )}
@@ -653,23 +476,27 @@ export const GalleryMasonry: React.FC = () => {
           {editorialSlots[3] && (
             <div
               onClick={() => openLightboxAt(editorialSlots[3])}
-              className="lg:col-start-3 lg:col-span-1 lg:row-start-2 lg:row-span-1 relative rounded-3xl overflow-hidden group cursor-pointer bg-black/40 shadow-xl transition-all duration-300 border border-white/5"
+              style={glassStyles.cardStyle}
+              className="md:col-start-3 md:col-span-1 md:row-start-2 md:row-span-1 p-1.5 rounded-2xl lg:rounded-3xl border group cursor-pointer transition-all duration-300"
             >
-              <img
-                loading="lazy"
-                src={editorialSlots[3].image_url}
-                alt={editorialSlots[3].title}
-                style={{ objectPosition: editorialSlots[3].objectPosition || 'center 28%' }}
-                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-50 group-hover:opacity-80 transition-opacity duration-300 pointer-events-none" />
-              <div className="absolute bottom-4 left-4 right-4">
-                <span className="text-[#FF6A00] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
-                  {editorialSlots[3].category}
-                </span>
-                <p className="text-white text-sm font-bold uppercase tracking-tight line-clamp-1">
-                  {editorialSlots[3].title}
-                </p>
+              <div className="relative w-full h-full rounded-[12px] lg:rounded-[18px] overflow-hidden bg-black/40">
+                <img
+                  loading="lazy"
+                  src={editorialSlots[3].image_url}
+                  alt={editorialSlots[3].title}
+                  referrerPolicy="no-referrer"
+                  style={{ objectPosition: editorialSlots[3].objectPosition || 'center 28%' }}
+                  className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-50 group-hover:opacity-80 transition-opacity duration-300 pointer-events-none" />
+                <div className="absolute bottom-3 left-3.5 right-3.5 lg:bottom-3.5 lg:left-4 lg:right-4">
+                  <span className="text-[#FF9E64] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
+                    {editorialSlots[3].category}
+                  </span>
+                  <p className="text-white text-xs lg:text-sm font-bold uppercase tracking-tight line-clamp-1">
+                    {editorialSlots[3].title}
+                  </p>
+                </div>
               </div>
             </div>
           )}
@@ -678,23 +505,27 @@ export const GalleryMasonry: React.FC = () => {
           {editorialSlots[4] && (
             <div
               onClick={() => openLightboxAt(editorialSlots[4])}
-              className="lg:col-start-4 lg:col-span-1 lg:row-start-2 lg:row-span-1 relative rounded-3xl overflow-hidden group cursor-pointer bg-black/40 shadow-xl transition-all duration-300 border border-white/5"
+              style={glassStyles.cardStyle}
+              className="md:col-start-4 md:col-span-1 md:row-start-2 md:row-span-1 p-1.5 rounded-2xl lg:rounded-3xl border group cursor-pointer transition-all duration-300"
             >
-              <img
-                loading="lazy"
-                src={editorialSlots[4].image_url}
-                alt={editorialSlots[4].title}
-                style={{ objectPosition: editorialSlots[4].objectPosition || 'center 25%' }}
-                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-50 group-hover:opacity-80 transition-opacity duration-300 pointer-events-none" />
-              <div className="absolute bottom-4 left-4 right-4">
-                <span className="text-[#FF6A00] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
-                  {editorialSlots[4].category}
-                </span>
-                <p className="text-white text-sm font-bold uppercase tracking-tight line-clamp-1">
-                  {editorialSlots[4].title}
-                </p>
+              <div className="relative w-full h-full rounded-[12px] lg:rounded-[18px] overflow-hidden bg-black/40">
+                <img
+                  loading="lazy"
+                  src={editorialSlots[4].image_url}
+                  alt={editorialSlots[4].title}
+                  referrerPolicy="no-referrer"
+                  style={{ objectPosition: editorialSlots[4].objectPosition || 'center 25%' }}
+                  className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-50 group-hover:opacity-80 transition-opacity duration-300 pointer-events-none" />
+                <div className="absolute bottom-3 left-3.5 right-3.5 lg:bottom-3.5 lg:left-4 lg:right-4">
+                  <span className="text-[#FF9E64] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
+                    {editorialSlots[4].category}
+                  </span>
+                  <p className="text-white text-xs lg:text-sm font-bold uppercase tracking-tight line-clamp-1">
+                    {editorialSlots[4].title}
+                  </p>
+                </div>
               </div>
             </div>
           )}
@@ -703,28 +534,32 @@ export const GalleryMasonry: React.FC = () => {
           {editorialSlots[5] && (
             <div
               onClick={() => openLightboxAt(editorialSlots[5])}
-              className="lg:col-start-1 lg:col-span-3 lg:row-start-3 lg:row-span-1 relative rounded-3xl overflow-hidden group cursor-pointer bg-black/40 shadow-xl transition-all duration-300 border border-white/5"
+              style={glassStyles.cardStyle}
+              className="md:col-start-1 md:col-span-3 md:row-start-3 md:row-span-1 p-1.5 rounded-2xl lg:rounded-3xl border group cursor-pointer transition-all duration-300"
             >
-              <img
-                loading="lazy"
-                src={editorialSlots[5].image_url}
-                alt={editorialSlots[5].title}
-                style={{ objectPosition: editorialSlots[5].objectPosition || 'center 35%' }}
-                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-60 group-hover:opacity-85 transition-opacity duration-300 pointer-events-none" />
-              <div className="absolute bottom-5 left-6 right-6 flex items-center justify-between">
-                <div>
-                  <span className="text-[#FF6A00] text-xs font-bold uppercase tracking-wider block mb-0.5">
-                    {editorialSlots[5].category}
+              <div className="relative w-full h-full rounded-[12px] lg:rounded-[18px] overflow-hidden bg-black/40">
+                <img
+                  loading="lazy"
+                  src={editorialSlots[5].image_url}
+                  alt={editorialSlots[5].title}
+                  referrerPolicy="no-referrer"
+                  style={{ objectPosition: editorialSlots[5].objectPosition || 'center 35%' }}
+                  className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-60 group-hover:opacity-85 transition-opacity duration-300 pointer-events-none" />
+                <div className="absolute bottom-3.5 left-4 right-4 lg:bottom-4 lg:left-5 lg:right-5 flex items-center justify-between">
+                  <div>
+                    <span className="text-[#FF9E64] text-xs font-bold uppercase tracking-wider block mb-0.5">
+                      {editorialSlots[5].category}
+                    </span>
+                    <h4 className="text-white text-sm lg:text-lg font-black uppercase tracking-tight line-clamp-1">
+                      {editorialSlots[5].title}
+                    </h4>
+                  </div>
+                  <span className="text-white/60 text-xs font-mono tracking-widest hidden xl:block uppercase">
+                    Panoramic View
                   </span>
-                  <h4 className="text-white text-lg font-black uppercase tracking-tight line-clamp-1">
-                    {editorialSlots[5].title}
-                  </h4>
                 </div>
-                <span className="text-white/60 text-xs font-mono tracking-widest hidden xl:block uppercase">
-                  Panoramic View
-                </span>
               </div>
             </div>
           )}
@@ -733,23 +568,27 @@ export const GalleryMasonry: React.FC = () => {
           {editorialSlots[6] && (
             <div
               onClick={() => openLightboxAt(editorialSlots[6])}
-              className="lg:col-start-4 lg:col-span-1 lg:row-start-3 lg:row-span-1 relative rounded-3xl overflow-hidden group cursor-pointer bg-black/40 shadow-xl transition-all duration-300 border border-white/5"
+              style={glassStyles.cardStyle}
+              className="md:col-start-4 md:col-span-1 md:row-start-3 md:row-span-1 p-1.5 rounded-2xl lg:rounded-3xl border group cursor-pointer transition-all duration-300"
             >
-              <img
-                loading="lazy"
-                src={editorialSlots[6].image_url}
-                alt={editorialSlots[6].title}
-                style={{ objectPosition: editorialSlots[6].objectPosition || 'center 25%' }}
-                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-50 group-hover:opacity-80 transition-opacity duration-300 pointer-events-none" />
-              <div className="absolute bottom-4 left-4 right-4">
-                <span className="text-[#FF6A00] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
-                  {editorialSlots[6].category}
-                </span>
-                <p className="text-white text-sm font-bold uppercase tracking-tight line-clamp-1">
-                  {editorialSlots[6].title}
-                </p>
+              <div className="relative w-full h-full rounded-[12px] lg:rounded-[18px] overflow-hidden bg-black/40">
+                <img
+                  loading="lazy"
+                  src={editorialSlots[6].image_url}
+                  alt={editorialSlots[6].title}
+                  referrerPolicy="no-referrer"
+                  style={{ objectPosition: editorialSlots[6].objectPosition || 'center 25%' }}
+                  className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-50 group-hover:opacity-80 transition-opacity duration-300 pointer-events-none" />
+                <div className="absolute bottom-3 left-3.5 right-3.5 lg:bottom-3.5 lg:left-4 lg:right-4">
+                  <span className="text-[#FF9E64] text-[10px] font-bold uppercase tracking-wider block mb-0.5">
+                    {editorialSlots[6].category}
+                  </span>
+                  <p className="text-white text-xs lg:text-sm font-bold uppercase tracking-tight line-clamp-1">
+                    {editorialSlots[6].title}
+                  </p>
+                </div>
               </div>
             </div>
           )}
@@ -757,14 +596,16 @@ export const GalleryMasonry: React.FC = () => {
 
         {/* Additional Photos Drawer / Expander if more than 7 photos exist */}
         {extraPhotos.length > 0 && (
-          <div className="mt-8 pt-6 border-t border-slate-200 dark:border-white/5 flex flex-col items-center">
+          <div className="mt-7 sm:mt-9 flex flex-col items-center">
             {!showAllPhotos ? (
               <button
+                type="button"
                 onClick={() => setShowAllPhotos(true)}
-                className="inline-flex items-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs sm:text-sm font-bold uppercase tracking-wider transition-all duration-300 hover:border-[#FF6A00]/50 hover:text-[#FF6A00] cursor-pointer"
+                style={glassStyles.cardStyle}
+                className="min-h-[44px] inline-flex items-center gap-2 px-6 py-3 rounded-xl border text-slate-900 dark:text-white text-xs sm:text-sm font-bold uppercase tracking-wider transition-all duration-300 hover:border-[#E67A3A]/60 cursor-pointer"
               >
                 <span>View More Captures ({extraPhotos.length})</span>
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-4 h-4 text-[#E67A3A]" />
               </button>
             ) : (
               <div className="w-full">
@@ -773,8 +614,9 @@ export const GalleryMasonry: React.FC = () => {
                     Extended Collection ({extraPhotos.length})
                   </h3>
                   <button
+                    type="button"
                     onClick={() => setShowAllPhotos(false)}
-                    className="text-slate-500 hover:text-slate-900 dark:text-white/60 dark:hover:text-white text-xs uppercase tracking-wider font-semibold cursor-pointer"
+                    className="text-slate-600 hover:text-slate-900 dark:text-white/70 dark:hover:text-white text-xs uppercase tracking-wider font-semibold cursor-pointer min-h-[36px]"
                   >
                     Collapse
                   </button>
@@ -785,23 +627,27 @@ export const GalleryMasonry: React.FC = () => {
                     <div
                       key={photo.id}
                       onClick={() => openLightboxAt(photo)}
-                      className="h-[190px] xs:h-[220px] sm:h-[240px] relative rounded-2xl overflow-hidden group cursor-pointer bg-black/40 shadow-md border border-white/5"
+                      style={glassStyles.cardStyle}
+                      className="h-[198px] xs:h-[228px] sm:h-[248px] p-1.5 rounded-2xl border group cursor-pointer transition-all duration-300"
                     >
-                      <img
-                        loading="lazy"
-                        src={photo.image_url}
-                        alt={photo.title}
-                        style={{ objectPosition: photo.objectPosition || 'center 25%' }}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 active:scale-95"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-70 group-hover:opacity-85 transition-opacity pointer-events-none" />
-                      <div className="absolute bottom-3 left-3 right-3">
-                        <span className="text-[#FF6A00] text-[9px] font-bold uppercase tracking-wider block mb-0.5">
-                          {photo.category}
-                        </span>
-                        <p className="text-white text-xs sm:text-sm font-bold uppercase tracking-tight line-clamp-1">
-                          {photo.title}
-                        </p>
+                      <div className="relative w-full h-full rounded-xl overflow-hidden bg-black/40">
+                        <img
+                          loading="lazy"
+                          src={photo.image_url}
+                          alt={photo.title}
+                          referrerPolicy="no-referrer"
+                          style={{ objectPosition: photo.objectPosition || 'center 25%' }}
+                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 active:scale-95"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-70 group-hover:opacity-85 transition-opacity pointer-events-none" />
+                        <div className="absolute bottom-3 left-3 right-3">
+                          <span className="text-[#FF9E64] text-[9px] font-bold uppercase tracking-wider block mb-0.5">
+                            {photo.category}
+                          </span>
+                          <p className="text-white text-xs sm:text-sm font-bold uppercase tracking-tight line-clamp-1">
+                            {photo.title}
+                          </p>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -840,10 +686,10 @@ export const GalleryMasonry: React.FC = () => {
             >
               {/* Counter and Category */}
               <div className="flex items-center gap-2 sm:gap-3">
-                <span className="px-2.5 sm:px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-white text-[11px] sm:text-xs font-mono font-bold tracking-wider">
+                <span className="px-2.5 sm:px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white text-[11px] sm:text-xs font-mono font-bold tracking-wider">
                   {String(lightboxIndex + 1).padStart(2, '0')} / {String(filteredPhotos.length).padStart(2, '0')}
                 </span>
-                <span className="text-[#FF6A00] text-[11px] sm:text-xs font-bold uppercase tracking-wider hidden xs:inline-block">
+                <span className="text-neutral-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider hidden xs:inline-block">
                   {filteredPhotos[lightboxIndex].category}
                 </span>
               </div>
@@ -852,7 +698,7 @@ export const GalleryMasonry: React.FC = () => {
               <button
                 onClick={() => setLightboxIndex(null)}
                 aria-label="Close fullscreen view"
-                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/10 hover:bg-[#FF6A00] text-white flex items-center justify-center transition-all duration-300 border border-white/10 hover:border-transparent cursor-pointer"
+                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/15 backdrop-blur-md hover:bg-white hover:text-black text-white flex items-center justify-center transition-all duration-300 border border-white/25 hover:border-transparent cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -865,7 +711,7 @@ export const GalleryMasonry: React.FC = () => {
                 setLightboxIndex((prev) => (prev !== null ? (prev - 1 + filteredPhotos.length) % filteredPhotos.length : 0));
               }}
               aria-label="Previous image"
-              className="absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-[#FF6A00] text-white flex items-center justify-center transition-all duration-300 z-50 border border-white/10 hover:border-transparent cursor-pointer"
+              className="absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-white/15 backdrop-blur-md hover:bg-white hover:text-black text-white flex items-center justify-center transition-all duration-300 z-50 border border-white/25 hover:border-transparent cursor-pointer"
             >
               <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
             </button>
@@ -877,7 +723,7 @@ export const GalleryMasonry: React.FC = () => {
                 setLightboxIndex((prev) => (prev !== null ? (prev + 1) % filteredPhotos.length : 0));
               }}
               aria-label="Next image"
-              className="absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-[#FF6A00] text-white flex items-center justify-center transition-all duration-300 z-50 border border-white/10 hover:border-transparent cursor-pointer"
+              className="absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-white/15 backdrop-blur-md hover:bg-white hover:text-black text-white flex items-center justify-center transition-all duration-300 z-50 border border-white/25 hover:border-transparent cursor-pointer"
             >
               <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
             </button>

@@ -92,7 +92,7 @@ export function TestimonialsManager() {
         </div>
         <button 
           onClick={handleCreateNew}
-          className="bg-[#E67A3A] hover:bg-[#c9662d] text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors"
+          className="bg-black hover:bg-neutral-800 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors"
         >
           <Plus size={18} />
           <span>Add Testimonial</span>
@@ -105,7 +105,7 @@ export function TestimonialsManager() {
             <div 
               key={item.id} 
               className={`bg-white p-5 rounded-xl border-2 transition-all cursor-pointer ${
-                editingItem?.id === item.id ? 'border-[#E67A3A]' : 'border-gray-200 hover:border-gray-300'
+                editingItem?.id === item.id ? 'border-black' : 'border-gray-200 hover:border-gray-300'
               }`}
               onClick={() => {
                 setIsCreating(false);
@@ -137,7 +137,7 @@ export function TestimonialsManager() {
                 </button>
               </div>
               
-              <div className="flex text-yellow-400 mb-2">
+              <div className="flex text-black mb-2">
                 {[...Array(5)].map((_, i) => (
                   <Star key={i} size={14} className={i < (item.rating || 5) ? "fill-current" : "text-gray-300"} />
                 ))}
@@ -180,7 +180,7 @@ export function TestimonialsManager() {
                     type="text"
                     value={editingItem.client_name}
                     onChange={(e) => setEditingItem({...editingItem, client_name: e.target.value})}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
                 
@@ -191,7 +191,7 @@ export function TestimonialsManager() {
                     value={editingItem.client_role || ''}
                     onChange={(e) => setEditingItem({...editingItem, client_role: e.target.value})}
                     placeholder="e.g., Solo Traveler"
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
 
@@ -203,7 +203,7 @@ export function TestimonialsManager() {
                     max="5"
                     value={editingItem.rating}
                     onChange={(e) => setEditingItem({...editingItem, rating: parseInt(e.target.value) || 5})}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
 
@@ -214,7 +214,7 @@ export function TestimonialsManager() {
                     value={editingItem.avatar_url || ''}
                     onChange={(e) => setEditingItem({...editingItem, avatar_url: e.target.value})}
                     placeholder="https://..."
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
 
@@ -223,7 +223,7 @@ export function TestimonialsManager() {
                   <textarea 
                     value={editingItem.content || ''}
                     onChange={(e) => setEditingItem({...editingItem, content: e.target.value})}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm h-32 resize-none"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm h-32 resize-none"
                   />
                 </div>
 
@@ -233,7 +233,7 @@ export function TestimonialsManager() {
                     id="isFeatured"
                     checked={editingItem.is_featured}
                     onChange={(e) => setEditingItem({...editingItem, is_featured: e.target.checked})}
-                    className="w-4 h-4 text-[#E67A3A] rounded border-gray-300 focus:ring-[#E67A3A]"
+                    className="w-4 h-4 accent-black rounded border-gray-300 focus:ring-black"
                   />
                   <label htmlFor="isFeatured" className="text-sm font-medium text-gray-700">Display on homepage</label>
                 </div>
@@ -248,7 +248,7 @@ export function TestimonialsManager() {
                   <button 
                     onClick={handleSave}
                     disabled={!editingItem.client_name || !editingItem.content}
-                    className="px-5 py-2.5 text-sm font-medium text-white bg-[#E67A3A] hover:bg-[#c9662d] disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2 shadow-sm"
+                    className="px-5 py-2.5 text-sm font-medium text-white bg-black hover:bg-neutral-800 disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2 shadow-sm"
                   >
                     <Save size={16} /> Save
                   </button>

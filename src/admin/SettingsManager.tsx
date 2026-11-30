@@ -279,7 +279,7 @@ export function SettingsManager() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-gray-100">
             <div>
               <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                <ImageIcon size={20} className="text-[#E67A3A]" />
+                <ImageIcon size={20} className="text-black" />
                 Login &amp; Register Background &amp; Contrast
               </h2>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -306,7 +306,7 @@ export function SettingsManager() {
               <span className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
                 Live Split-Glass Preview
               </span>
-              <div className="relative aspect-[16/10] w-full rounded-xl overflow-hidden border border-gray-200 bg-[#08121B]">
+              <div className="relative aspect-[16/10] w-full rounded-xl overflow-hidden border border-gray-200 bg-black">
                 {authTheme.image_url ? (
                   <img
                     src={authTheme.image_url}
@@ -318,13 +318,13 @@ export function SettingsManager() {
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="w-full h-full bg-[radial-gradient(ellipse_90%_80%_at_25%_35%,rgba(230,122,58,0.22)_0%,rgba(41,73,47,0.2)_45%,#08121B_85%)]" />
+                  <div className="w-full h-full bg-[radial-gradient(ellipse_90%_80%_at_25%_35%,rgba(255,255,255,0.12)_0%,rgba(255,255,255,0.04)_45%,#000000_85%)]" />
                 )}
 
                 {/* Scrim Overlay */}
                 <div
                   style={{
-                    background: `linear-gradient(90deg, rgba(8,18,27,${Math.min(0.85, previewDim * 1.15).toFixed(2)}) 0%, rgba(8,18,27,${(previewDim * 0.65).toFixed(2)}) 52%, rgba(8,18,27,${(previewDim * 0.35).toFixed(2)}) 100%)`,
+                    background: `linear-gradient(90deg, rgba(0,0,0,${Math.min(0.85, previewDim * 1.15).toFixed(2)}) 0%, rgba(0,0,0,${(previewDim * 0.65).toFixed(2)}) 52%, rgba(0,0,0,${(previewDim * 0.35).toFixed(2)}) 100%)`,
                   }}
                   className="absolute inset-0"
                 />
@@ -342,7 +342,7 @@ export function SettingsManager() {
                 {/* Right Glassmorphism Sample */}
                 <div
                   style={{
-                    backgroundColor: `rgba(12, 20, 30, ${previewGlass.toFixed(2)})`,
+                    backgroundColor: `rgba(0, 0, 0, ${previewGlass.toFixed(2)})`,
                     backdropFilter: `blur(${authTheme.glass_blur}px)`,
                     WebkitBackdropFilter: `blur(${authTheme.glass_blur}px)`,
                   }}
@@ -379,19 +379,19 @@ export function SettingsManager() {
                 {...authBgDropzone.getRootProps()}
                 className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-colors ${
                   authBgDropzone.isDragActive
-                    ? 'border-[#E67A3A] bg-orange-50'
-                    : 'border-gray-300 hover:border-[#E67A3A] bg-gray-50/70'
+                    ? 'border-black bg-neutral-100'
+                    : 'border-gray-300 hover:border-black bg-gray-50/70'
                 }`}
               >
                 <input {...authBgDropzone.getInputProps()} />
                 {isUploadingAuthBg ? (
-                  <div className="flex flex-col items-center justify-center py-2 text-[#E67A3A]">
+                  <div className="flex flex-col items-center justify-center py-2 text-black">
                     <Loader2 className="w-7 h-7 animate-spin mb-2" />
                     <span className="text-xs font-semibold">Optimizing &amp; uploading image...</span>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center justify-center py-1 text-gray-600">
-                    <Upload className="w-7 h-7 text-[#E67A3A] mb-2" />
+                    <Upload className="w-7 h-7 text-black mb-2" />
                     <p className="text-sm font-semibold text-gray-800">
                       Click or drag &amp; drop an image
                     </p>
@@ -412,13 +412,13 @@ export function SettingsManager() {
                     value={authTheme.image_url}
                     onChange={(e) => setAuthTheme({ ...authTheme, image_url: e.target.value })}
                     placeholder="https://..."
-                    className="flex-1 min-w-0 p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-xs sm:text-sm"
+                    className="flex-1 min-w-0 p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-xs sm:text-sm"
                   />
                   <button
                     type="button"
                     onClick={() => persistAuthTheme(authTheme)}
                     disabled={isSavingAuthBg || isUploadingAuthBg}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-[#08121B] hover:bg-[#E67A3A] disabled:opacity-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                    className="px-4 py-2 text-xs font-semibold text-white bg-black hover:bg-neutral-800 disabled:opacity-50 rounded-lg transition-colors cursor-pointer shrink-0"
                   >
                     {isSavingAuthBg ? 'Saving...' : 'Apply'}
                   </button>
@@ -431,7 +431,7 @@ export function SettingsManager() {
           <div className="pt-4 border-t border-gray-100 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                <Sliders size={16} className="text-[#E67A3A]" />
+                <Sliders size={16} className="text-black" />
                 Glassmorphism &amp; Image Contrast Controls
               </h3>
 
@@ -441,7 +441,7 @@ export function SettingsManager() {
                     key={preset.label}
                     type="button"
                     onClick={() => setAuthTheme((prev) => ({ ...prev, ...preset.values }))}
-                    className="px-2.5 py-1 rounded-md border border-gray-200 hover:border-[#E67A3A] bg-gray-50 hover:bg-orange-50 text-[11px] font-semibold text-gray-700 transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-md border border-gray-200 hover:border-black bg-gray-50 hover:bg-neutral-100 text-[11px] font-semibold text-gray-700 transition-colors cursor-pointer"
                   >
                     {preset.label}
                   </button>
@@ -465,7 +465,7 @@ export function SettingsManager() {
               <div>
                 <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1">
                   <span>Glass Darkness</span>
-                  <span className="tabular-nums text-[#E67A3A]">{authTheme.glass_opacity}%</span>
+                  <span className="tabular-nums text-black">{authTheme.glass_opacity}%</span>
                 </div>
                 <input
                   type="range"
@@ -475,7 +475,7 @@ export function SettingsManager() {
                   onChange={(e) =>
                     setAuthTheme((prev) => ({ ...prev, glass_opacity: Number(e.target.value) }))
                   }
-                  className="w-full accent-[#E67A3A] cursor-pointer"
+                  className="w-full accent-black cursor-pointer"
                 />
                 <p className="text-[11px] text-gray-500 mt-0.5">
                   Lower = lighter transparent glass
@@ -485,7 +485,7 @@ export function SettingsManager() {
               <div>
                 <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1">
                   <span>Glass Blur</span>
-                  <span className="tabular-nums text-[#E67A3A]">{authTheme.glass_blur}px</span>
+                  <span className="tabular-nums text-black">{authTheme.glass_blur}px</span>
                 </div>
                 <input
                   type="range"
@@ -495,7 +495,7 @@ export function SettingsManager() {
                   onChange={(e) =>
                     setAuthTheme((prev) => ({ ...prev, glass_blur: Number(e.target.value) }))
                   }
-                  className="w-full accent-[#E67A3A] cursor-pointer"
+                  className="w-full accent-black cursor-pointer"
                 />
                 <p className="text-[11px] text-gray-500 mt-0.5">
                   Controls frost softness behind inputs
@@ -505,7 +505,7 @@ export function SettingsManager() {
               <div>
                 <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1">
                   <span>Backdrop Dim Scrim</span>
-                  <span className="tabular-nums text-[#E67A3A]">{authTheme.backdrop_dim}%</span>
+                  <span className="tabular-nums text-black">{authTheme.backdrop_dim}%</span>
                 </div>
                 <input
                   type="range"
@@ -515,7 +515,7 @@ export function SettingsManager() {
                   onChange={(e) =>
                     setAuthTheme((prev) => ({ ...prev, backdrop_dim: Number(e.target.value) }))
                   }
-                  className="w-full accent-[#E67A3A] cursor-pointer"
+                  className="w-full accent-black cursor-pointer"
                 />
                 <p className="text-[11px] text-gray-500 mt-0.5">
                   Darkens bright photos for text contrast
@@ -525,7 +525,7 @@ export function SettingsManager() {
               <div>
                 <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1">
                   <span>Photo Contrast</span>
-                  <span className="tabular-nums text-[#E67A3A]">{authTheme.image_contrast}%</span>
+                  <span className="tabular-nums text-black">{authTheme.image_contrast}%</span>
                 </div>
                 <input
                   type="range"
@@ -535,14 +535,14 @@ export function SettingsManager() {
                   onChange={(e) =>
                     setAuthTheme((prev) => ({ ...prev, image_contrast: Number(e.target.value) }))
                   }
-                  className="w-full accent-[#E67A3A] cursor-pointer"
+                  className="w-full accent-black cursor-pointer"
                 />
               </div>
 
               <div>
                 <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1">
                   <span>Photo Brightness</span>
-                  <span className="tabular-nums text-[#E67A3A]">{authTheme.image_brightness}%</span>
+                  <span className="tabular-nums text-black">{authTheme.image_brightness}%</span>
                 </div>
                 <input
                   type="range"
@@ -552,7 +552,7 @@ export function SettingsManager() {
                   onChange={(e) =>
                     setAuthTheme((prev) => ({ ...prev, image_brightness: Number(e.target.value) }))
                   }
-                  className="w-full accent-[#E67A3A] cursor-pointer"
+                  className="w-full accent-black cursor-pointer"
                 />
               </div>
 
@@ -561,7 +561,7 @@ export function SettingsManager() {
                   type="button"
                   onClick={() => persistAuthTheme(authTheme)}
                   disabled={isSavingAuthBg || isUploadingAuthBg}
-                  className="w-full py-2.5 px-4 rounded-lg bg-[#E67A3A] hover:bg-[#c9662d] disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
+                  className="w-full py-2.5 px-4 rounded-lg bg-black hover:bg-neutral-800 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
                 >
                   <Save size={15} />
                   <span>{isSavingAuthBg ? 'Saving Contrast...' : 'Save Contrast & Backdrop'}</span>
@@ -588,7 +588,7 @@ export function SettingsManager() {
                       title={item.label}
                       className={`relative aspect-square rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
                         isSelected
-                          ? 'border-[#E67A3A] ring-2 ring-[#E67A3A]/30'
+                          ? 'border-black ring-2 ring-black/25'
                           : 'border-gray-200 hover:border-gray-400'
                       }`}
                     >
@@ -610,7 +610,7 @@ export function SettingsManager() {
       {/* Quick Link to Explore Our Experiences Glassmorphism & Contrast */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-orange-50 text-[#E67A3A] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-neutral-100 text-black flex items-center justify-center shrink-0">
             <Sliders size={18} />
           </div>
           <div>
@@ -624,7 +624,7 @@ export function SettingsManager() {
         </div>
         <Link
           to="/admin/homepage?tab=experiences"
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#08121B] hover:bg-[#E67A3A] text-white text-xs font-bold transition-colors shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-black hover:bg-neutral-800 text-white text-xs font-bold transition-colors shrink-0"
         >
           <span>Level Experiences Contrast</span>
           <ArrowRight size={14} />
@@ -645,7 +645,7 @@ export function SettingsManager() {
             {/* General Info */}
             <div>
               <h3 className="text-lg font-bold text-gray-900 mb-4 pb-2 border-b border-gray-100 flex items-center gap-2">
-                <Settings size={20} className="text-[#E67A3A]" /> General Information
+                <Settings size={20} className="text-black" /> General Information
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
@@ -654,7 +654,7 @@ export function SettingsManager() {
                     type="text"
                     value={settings.site_name}
                     onChange={(e) => setSettings({ ...settings, site_name: e.target.value })}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
                 <div>
@@ -663,7 +663,7 @@ export function SettingsManager() {
                     type="email"
                     value={settings.contact_email || ''}
                     onChange={(e) => setSettings({ ...settings, contact_email: e.target.value })}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
                 <div>
@@ -672,7 +672,7 @@ export function SettingsManager() {
                     type="text"
                     value={settings.contact_phone || ''}
                     onChange={(e) => setSettings({ ...settings, contact_phone: e.target.value })}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
                 <div>
@@ -681,7 +681,7 @@ export function SettingsManager() {
                     type="text"
                     value={settings.address || ''}
                     onChange={(e) => setSettings({ ...settings, address: e.target.value })}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
               </div>
@@ -699,7 +699,7 @@ export function SettingsManager() {
                     type="text"
                     value={settings.facebook_url || ''}
                     onChange={(e) => setSettings({ ...settings, facebook_url: e.target.value })}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
                 <div>
@@ -708,7 +708,7 @@ export function SettingsManager() {
                     type="text"
                     value={settings.instagram_url || ''}
                     onChange={(e) => setSettings({ ...settings, instagram_url: e.target.value })}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
                 <div>
@@ -717,7 +717,7 @@ export function SettingsManager() {
                     type="text"
                     value={settings.twitter_url || ''}
                     onChange={(e) => setSettings({ ...settings, twitter_url: e.target.value })}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
                 <div>
@@ -726,7 +726,7 @@ export function SettingsManager() {
                     type="text"
                     value={settings.youtube_url || ''}
                     onChange={(e) => setSettings({ ...settings, youtube_url: e.target.value })}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
               </div>
@@ -741,7 +741,7 @@ export function SettingsManager() {
               <button
                 onClick={handleSave}
                 disabled={isSaving}
-                className="px-6 py-2.5 text-sm font-medium text-white bg-[#E67A3A] hover:bg-[#c9662d] disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2 shadow-sm cursor-pointer"
+                className="px-6 py-2.5 text-sm font-medium text-white bg-black hover:bg-neutral-800 disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2 shadow-sm cursor-pointer"
               >
                 <Save size={16} /> {isSaving ? 'Saving...' : 'Save Settings'}
               </button>

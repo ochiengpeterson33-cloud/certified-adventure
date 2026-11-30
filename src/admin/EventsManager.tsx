@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calendar, Plus, Edit, Trash2, X, Save, Image as ImageIcon } from 'lucide-react';
+import { Calendar, Plus, Edit, Trash2, X, Save, Image as ImageIcon, Bus } from 'lucide-react';
 import { useDropzone, DropzoneOptions } from 'react-dropzone';
 import { invalidateServerCache } from '../hooks/useSupabaseData';
 import { optimizeImageForUpload } from '../lib/imageOptimizer';
+import { SectionGlassAppearanceCard } from './SectionGlassAppearanceCard';
 
 interface Event {
   id: string;
@@ -134,13 +136,32 @@ export function EventsManager() {
           <h1 className="text-3xl font-bold text-gray-900">Events Manager</h1>
           <p className="text-gray-500 mt-1">Manage upcoming and past events.</p>
         </div>
-        <button 
-          onClick={handleCreateNew}
-          className="bg-[#E67A3A] hover:bg-[#c9662d] text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors"
-        >
-          <Plus size={18} />
-          <span>Add New Event</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            to="/admin/event-buses"
+            className="bg-white border border-gray-300 hover:border-black text-gray-900 px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors text-sm"
+          >
+            <Bus size={18} className="text-[#E67A3A]" />
+            <span>Buses & Seat Maps</span>
+          </Link>
+          <button 
+            onClick={handleCreateNew}
+            className="bg-black hover:bg-neutral-800 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors"
+          >
+            <Plus size={18} />
+            <span>Add New Event</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="mb-8">
+        <SectionGlassAppearanceCard
+          slug="homepage-events-theme"
+          title="Live Events Background Picture & Glassmorphism"
+          subtitle="Upload a custom background picture and adjust frosted glass contrast behind the Live Events section."
+          previewKind="events"
+          uploadPrefix="events_section_bg"
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -150,7 +171,7 @@ export function EventsManager() {
             <div 
               key={event.id} 
               className={`bg-white p-4 rounded-xl border-2 transition-all flex flex-col sm:flex-row gap-4 cursor-pointer ${
-                editingEvent?.id === event.id ? 'border-[#E67A3A]' : 'border-gray-200 hover:border-gray-300'
+                editingEvent?.id === event.id ? 'border-black' : 'border-gray-200 hover:border-gray-300'
               }`}
               onClick={() => {
                 setIsCreating(false);
@@ -185,7 +206,7 @@ export function EventsManager() {
                 </div>
                 <div className="flex items-center gap-4 mt-4 text-xs font-medium text-gray-500">
                   <div className="flex items-center gap-1.5">
-                    <Calendar size={14} className="text-[#E67A3A]" />
+                    <Calendar size={14} className="text-black" />
                     {new Date(event.event_date).toLocaleDateString()}
                   </div>
                   <div className="flex items-center gap-1.5 truncate">
@@ -195,6 +216,14 @@ export function EventsManager() {
                 </div>
               </div>
               <div className="sm:border-l sm:border-gray-100 sm:pl-4 flex sm:flex-col justify-end sm:justify-start gap-2 pt-4 sm:pt-0 border-t border-gray-100 sm:border-t-0 mt-4 sm:mt-0">
+                <Link
+                  to={`/admin/event-buses?eventId=${encodeURIComponent(event.id)}`}
+                  onClick={(e) => e.stopPropagation()}
+                  title="Manage Buses & Seats"
+                  className="p-2 text-gray-600 hover:text-black hover:bg-gray-100 rounded-lg transition-colors"
+                >
+                  <Bus size={18} />
+                </Link>
                 <button 
                   onClick={(e) => {
                     e.stopPropagation();
@@ -233,7 +262,7 @@ export function EventsManager() {
                   <div 
                     {...getRootProps()} 
                     className={`relative h-40 rounded-xl overflow-hidden border-2 border-dashed cursor-pointer transition-colors group ${
-                      isDragActive ? 'border-[#E67A3A] bg-[#E67A3A]/5' : 'border-gray-300 bg-gray-50 hover:border-[#E67A3A]'
+                      isDragActive ? 'border-black bg-neutral-100' : 'border-gray-300 bg-gray-50 hover:border-black'
                     }`}
                   >
                     <input {...getInputProps()} />
@@ -248,13 +277,13 @@ export function EventsManager() {
                       </>
                     ) : (
                       <div className="flex flex-col items-center justify-center h-full text-gray-500">
-                        <ImageIcon size={28} className="mb-2 text-gray-400 group-hover:text-[#E67A3A] transition-colors" />
+                        <ImageIcon size={28} className="mb-2 text-gray-400 group-hover:text-black transition-colors" />
                         <span className="text-sm font-medium">Upload Image</span>
                       </div>
                     )}
                     {isUploading && (
                       <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center">
-                        <div className="animate-spin w-8 h-8 border-4 border-[#E67A3A] border-t-transparent rounded-full"></div>
+                        <div className="animate-spin w-8 h-8 border-4 border-black border-t-transparent rounded-full"></div>
                       </div>
                     )}
                   </div>
@@ -266,7 +295,7 @@ export function EventsManager() {
                     type="text"
                     value={editingEvent.title}
                     onChange={(e) => setEditingEvent({...editingEvent, title: e.target.value})}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
 
@@ -277,7 +306,7 @@ export function EventsManager() {
                       type="datetime-local"
                       value={editingEvent.event_date.slice(0, 16)}
                       onChange={(e) => setEditingEvent({...editingEvent, event_date: new Date(e.target.value).toISOString()})}
-                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                     />
                   </div>
                   <div>
@@ -286,7 +315,7 @@ export function EventsManager() {
                       type="text"
                       value={editingEvent.location}
                       onChange={(e) => setEditingEvent({...editingEvent, location: e.target.value})}
-                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm"
+                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                     />
                   </div>
                 </div>
@@ -296,7 +325,7 @@ export function EventsManager() {
                   <textarea 
                     value={editingEvent.description}
                     onChange={(e) => setEditingEvent({...editingEvent, description: e.target.value})}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67A3A] outline-none text-sm h-32 resize-none"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm h-32 resize-none"
                   />
                 </div>
 
@@ -306,7 +335,7 @@ export function EventsManager() {
                     id="isActive"
                     checked={editingEvent.is_active}
                     onChange={(e) => setEditingEvent({...editingEvent, is_active: e.target.checked})}
-                    className="w-4 h-4 text-[#E67A3A] rounded border-gray-300 focus:ring-[#E67A3A]"
+                    className="w-4 h-4 accent-black rounded border-gray-300 focus:ring-black"
                   />
                   <label htmlFor="isActive" className="text-sm font-medium text-gray-700">Publish Event</label>
                 </div>
@@ -321,7 +350,7 @@ export function EventsManager() {
                   <button 
                     onClick={handleSave}
                     disabled={!editingEvent.title}
-                    className="px-5 py-2.5 text-sm font-medium text-white bg-[#E67A3A] hover:bg-[#c9662d] disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2 shadow-sm"
+                    className="px-5 py-2.5 text-sm font-medium text-white bg-black hover:bg-neutral-800 disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2 shadow-sm"
                   >
                     <Save size={16} /> {isCreating ? 'Create Event' : 'Save Changes'}
                   </button>

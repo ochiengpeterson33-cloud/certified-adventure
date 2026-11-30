@@ -181,9 +181,9 @@ export const Login: React.FC = () => {
         {error && (
           <div
             role="alert"
-            className="px-3.5 py-3 rounded-xl text-xs sm:text-sm flex items-start gap-2.5 border bg-red-950/70 border-red-400/40 text-red-100"
+            className="px-3.5 py-3 rounded-xl text-xs sm:text-sm flex items-start gap-2.5 border bg-red-50/90 dark:bg-red-950/70 border-red-300 dark:border-red-400/40 text-red-800 dark:text-red-100"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-300" aria-hidden="true" />
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-300" aria-hidden="true" />
             <span className="leading-snug">{error}</span>
           </div>
         )}
@@ -191,9 +191,9 @@ export const Login: React.FC = () => {
         {notice && (
           <div
             role="status"
-            className="px-3.5 py-3 rounded-xl text-xs sm:text-sm flex items-start gap-2.5 border bg-emerald-950/70 border-emerald-400/40 text-emerald-100"
+            className="px-3.5 py-3 rounded-xl text-xs sm:text-sm flex items-start gap-2.5 border bg-emerald-50/90 dark:bg-emerald-950/70 border-emerald-300 dark:border-emerald-400/40 text-emerald-800 dark:text-emerald-100"
           >
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-300" aria-hidden="true" />
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-300" aria-hidden="true" />
             <span className="leading-snug">{notice}</span>
           </div>
         )}
@@ -205,63 +205,72 @@ export const Login: React.FC = () => {
           label="Continue with Google"
         />
 
-        {/* Email Underline Input */}
-        <div className="relative border-b border-white/45 focus-within:border-[#FF6A00] transition-colors">
-          <label htmlFor="login-email" className="sr-only">
-            Email
+        {/* Email Field */}
+        <div className="relative">
+          <label
+            htmlFor="login-email"
+            className="block text-[11px] font-['Poppins'] font-bold uppercase tracking-wider text-slate-700 dark:text-[#F4E8D2]/80 mb-1.5"
+          >
+            Email Address
           </label>
-          <input
-            id="login-email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
-            className="w-full min-h-[44px] bg-transparent pr-10 py-2.5 text-base sm:text-[15px] text-white placeholder-white/65 focus:outline-none"
-          />
-          <div className="absolute inset-y-0 right-0 flex items-center pointer-events-none text-white/75">
-            <Mail className="w-4 h-4" aria-hidden="true" />
+          <div className="relative">
+            <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-[#F4E8D2]/50 pointer-events-none" aria-hidden="true" />
+            <input
+              id="login-email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="w-full min-h-[46px] pl-10 pr-4 py-2.5 rounded-xl bg-white/80 dark:bg-white/[0.06] border border-slate-900/15 dark:border-white/15 focus:border-[#E67A3A] dark:focus:border-[#FF9E64] focus:outline-none focus:ring-2 focus:ring-[#E67A3A]/20 text-sm sm:text-[15px] text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-white/40 transition-colors"
+            />
           </div>
         </div>
 
-        {/* Password Underline Input */}
-        <div className="relative border-b border-white/45 focus-within:border-[#FF6A00] transition-colors">
-          <label htmlFor="login-password" className="sr-only">
+        {/* Password Field */}
+        <div className="relative">
+          <label
+            htmlFor="login-password"
+            className="block text-[11px] font-['Poppins'] font-bold uppercase tracking-wider text-slate-700 dark:text-[#F4E8D2]/80 mb-1.5"
+          >
             Password
           </label>
-          <input
-            id="login-password"
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password"
-            className="w-full min-h-[44px] bg-transparent pr-11 py-2.5 text-base sm:text-[15px] text-white placeholder-white/65 focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword((prev) => !prev)}
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
-            className="absolute inset-y-0 right-0 min-w-[40px] flex items-center justify-end text-white/75 hover:text-[#FF9E64] transition-colors cursor-pointer focus:outline-none"
-          >
-            {showPassword ? (
-              <EyeOff className="w-4 h-4" aria-hidden="true" />
-            ) : (
-              <Lock className="w-4 h-4" aria-hidden="true" />
-            )}
-          </button>
+          <div className="relative">
+            <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-[#F4E8D2]/50 pointer-events-none" aria-hidden="true" />
+            <input
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              className="w-full min-h-[46px] pl-10 pr-11 py-2.5 rounded-xl bg-white/80 dark:bg-white/[0.06] border border-slate-900/15 dark:border-white/15 focus:border-[#E67A3A] dark:focus:border-[#FF9E64] focus:outline-none focus:ring-2 focus:ring-[#E67A3A]/20 text-sm sm:text-[15px] text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-white/40 transition-colors"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute inset-y-0 right-0 px-3.5 flex items-center justify-center text-slate-500 dark:text-[#F4E8D2]/60 hover:text-[#E67A3A] dark:hover:text-[#FF9E64] transition-colors cursor-pointer focus:outline-none"
+            >
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Eye className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Remember Me + Forgot Password */}
-        <div className="flex items-center justify-between gap-2 pt-1 text-xs sm:text-sm text-white/80">
+        <div className="flex items-center justify-between gap-2 pt-0.5 text-xs sm:text-sm text-slate-700 dark:text-[#F4E8D2]/80">
           <label className="min-h-[36px] inline-flex items-center gap-2 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={rememberMe}
               onChange={(e) => setRememberMe(e.target.checked)}
-              className="w-4 h-4 rounded-sm cursor-pointer accent-[#FF6A00]"
+              className="w-4 h-4 rounded cursor-pointer accent-[#E67A3A]"
             />
             <span>Remember me</span>
           </label>
@@ -270,7 +279,7 @@ export const Login: React.FC = () => {
             type="button"
             onClick={handleForgotPassword}
             disabled={resetSending}
-            className="min-h-[36px] underline underline-offset-4 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap text-white/85 hover:text-[#FF9E64]"
+            className="min-h-[36px] font-medium text-[#D85A17] dark:text-[#FF9E64] hover:underline underline-offset-4 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
           >
             {resetSending ? 'Sending...' : 'Forgot Password?'}
           </button>
@@ -279,33 +288,33 @@ export const Login: React.FC = () => {
         <CaptchaField
           onTokenChange={setCaptchaToken}
           resetSignal={captchaResetSignal}
-          forceTheme="dark"
         />
 
-        {/* Bottom Action Row: Outlined Glass Pill + Register Link */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-3">
-          <button
-            type="submit"
-            disabled={loading || (isCaptchaConfigured && !captchaToken)}
-            className="min-h-[44px] px-7 rounded-full border border-white/75 hover:border-[#FF6A00] hover:bg-[#FF6A00] text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-all active:scale-[0.985] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9E64] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-          >
-            {loading ? (
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            ) : (
-              <>
-                <span>Sign In</span>
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </>
-            )}
-          </button>
+        {/* Primary Orange CTA */}
+        <button
+          type="submit"
+          disabled={loading || (isCaptchaConfigured && !captchaToken)}
+          className="w-full min-h-[48px] px-6 py-3 rounded-xl font-['Poppins'] font-bold text-sm uppercase tracking-wider bg-gradient-to-r from-[#E67A3A] to-[#FF6A00] hover:from-[#FF6A00] hover:to-[#ff8524] text-white shadow-lg shadow-[#E67A3A]/25 hover:shadow-[#FF6A00]/40 transition-all active:scale-[0.985] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E67A3A] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2"
+        >
+          {loading ? (
+            <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+          ) : (
+            <>
+              <span>Sign In</span>
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
+            </>
+          )}
+        </button>
 
+        <p className="text-center text-xs sm:text-sm text-slate-600 dark:text-[#F4E8D2]/75 pt-1">
+          New to Certified Adventures?{' '}
           <Link
             to="/register"
-            className="min-h-[36px] inline-flex items-center text-xs sm:text-sm text-white/85 hover:text-[#FF9E64] underline underline-offset-4 transition-colors whitespace-nowrap"
+            className="font-semibold text-[#D85A17] dark:text-[#FF9E64] hover:underline underline-offset-4 transition-colors"
           >
-            Don&apos;t Have An Account?
+            Create an account
           </Link>
-        </div>
+        </p>
       </form>
     </AuthSpotlightShell>
   );
