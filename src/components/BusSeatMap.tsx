@@ -49,12 +49,25 @@ export const BusSeatMap: React.FC<BusSeatMapProps> = ({
     [layout, basePrice, categoryPrices]
   );
 
-  const selectedSet = useMemo(() => new Set(selectedSeats.map((s) => s.toUpperCase())), [selectedSeats]);
+  const safeSeatStates = useMemo(
+    () => (seatStates && typeof seatStates === 'object' ? seatStates : {}),
+    [seatStates]
+  );
+
+  const selectedSet = useMemo(
+    () =>
+      new Set(
+        (Array.isArray(selectedSeats) ? selectedSeats : [])
+          .filter((s) => s !== null && s !== undefined && String(s).trim() !== '')
+          .map((s) => String(s).trim().toUpperCase())
+      ),
+    [selectedSeats]
+  );
 
   const resolveState = (cell: GeneratedSeatCell): SeatVisualState => {
     if (cell.isDisabled || !cell.seatNumber) return 'UNAVAILABLE';
-    const key = cell.seatNumber.toUpperCase();
-    const remote = seatStates[key];
+    const key = String(cell.seatNumber).toUpperCase();
+    const remote = safeSeatStates[key];
     if (remote?.state === 'BOOKED') return 'BOOKED';
     if (remote?.state === 'UNAVAILABLE') return 'UNAVAILABLE';
     if (selectedSet.has(key) || remote?.state === 'SELECTED' || (remote?.state === 'HELD' && remote.is_mine)) {
@@ -94,7 +107,10 @@ export const BusSeatMap: React.FC<BusSeatMapProps> = ({
     }
 
     const state = resolveState(cell);
-    const isAdminFocused = adminMode && adminSelectedSeat?.toUpperCase() === cell.seatNumber?.toUpperCase();
+    const isAdminFocused =
+      adminMode &&
+      Boolean(adminSelectedSeat) &&
+      String(adminSelectedSeat).toUpperCase() === String(cell.seatNumber || '').toUpperCase();
     const isClickable = adminMode
       ? Boolean(cell.seatNumber)
       : !disabled && (state === 'AVAILABLE' || state === 'SELECTED');
@@ -132,15 +148,20 @@ export const BusSeatMap: React.FC<BusSeatMapProps> = ({
         ? 'Unavailable'
         : state;
 
+    const categoryStr = typeof cell.category === 'string' ? cell.category : 'standard';
+    const categoryLabel = typeof cell.categoryLabel === 'string' ? cell.categoryLabel : 'Standard';
+    const safePrice = Number.isFinite(Number(cell.unitPrice)) ? Number(cell.unitPrice) : 0;
+
     return (
       <button
         key={idxKey}
         type="button"
         disabled={!isClickable}
         aria-disabled={!isClickable}
+        aria-pressed={isClickable ? state === 'SELECTED' : undefined}
         onClick={() => isClickable && onToggleSeat(cell, state)}
-        title={`${cell.seatNumber} • ${cell.categoryLabel} (${currency} ${Number(cell.unitPrice || 0).toLocaleString()}) — ${statusLabel}`}
-        aria-label={`Seat ${cell.seatNumber}, ${cell.categoryLabel}, ${statusLabel}`}
+        title={`${cell.seatNumber} • ${categoryLabel} (${currency} ${safePrice.toLocaleString()}) — ${statusLabel}`}
+        aria-label={`Seat ${cell.seatNumber}, ${categoryLabel}, ${statusLabel}`}
         className={`group relative min-w-[44px] min-h-[44px] w-[44px] h-[44px] sm:w-[48px] sm:h-[46px] rounded-t-xl rounded-b-lg transition-colors duration-150 flex flex-col items-center justify-center select-none overflow-hidden shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF6A00] ${cushionClass} ${
           isClickable ? 'cursor-pointer' : 'cursor-not-allowed'
         } ${isAdminFocused ? 'ring-2 ring-sky-300' : ''}`}
@@ -160,14 +181,14 @@ export const BusSeatMap: React.FC<BusSeatMapProps> = ({
           {state === 'BOOKED' && <Lock className="w-2.5 h-2.5 opacity-80" />}
           {state === 'HELD' && <Clock className="w-2.5 h-2.5 text-amber-600 dark:text-amber-300" />}
           {state === 'UNAVAILABLE' && <Ban className="w-2.5 h-2.5 opacity-60" />}
-          {state === 'AVAILABLE' && cell.category !== 'standard' && (
+          {state === 'AVAILABLE' && categoryStr !== 'standard' && (
             <span
               className="text-[7px] font-black uppercase px-1 rounded leading-tight"
               style={{
                 backgroundColor: cell.isFrontRow ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.2)',
               }}
             >
-              {cell.isFrontRow ? 'VIP' : cell.category.slice(0, 3)}
+              {cell.isFrontRow ? 'VIP' : categoryStr.slice(0, 3)}
             </span>
           )}
         </span>

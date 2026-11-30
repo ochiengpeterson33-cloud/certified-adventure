@@ -16,16 +16,33 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   declare setState: (state: Partial<ErrorBoundaryState>) => void;
   state: ErrorBoundaryState = { hasError: false, message: '' };
 
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+  static getDerivedStateFromError(error: unknown): ErrorBoundaryState {
+    const rawMsg =
+      error instanceof Error
+        ? error.message
+        : typeof error === 'string'
+        ? error
+        : (error && typeof error === 'object' && 'message' in error && typeof (error as any).message === 'string')
+        ? (error as any).message
+        : 'An unexpected display error occurred.';
     return {
       hasError: true,
-      message: error?.message || 'An unexpected display error occurred.',
+      message: rawMsg,
     };
   }
 
-  componentDidCatch(error: Error, info: React.ErrorInfo) {
-    console.error('UI ErrorBoundary caught error:', error, info);
+  componentDidCatch(error: unknown, info: React.ErrorInfo) {
+    console.error('[UI ErrorBoundary] Caught runtime exception:', {
+      name: error instanceof Error ? error.name : typeof error,
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+      componentStack: info?.componentStack,
+    });
   }
+
+  handleRetryInPlace = () => {
+    this.setState({ hasError: false, message: '' });
+  };
 
   handleRecover = () => {
     this.setState({ hasError: false, message: '' });
@@ -48,15 +65,24 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               {this.props.fallbackTitle || 'Something went wrong'}
             </h2>
             <p className="text-sm text-slate-600 dark:text-white/75">
-              We hit a temporary display issue while updating your selection. Please try again.
+              We ran into an unexpected display issue. Your session has been safely paused — please retry or close and reopen.
             </p>
-            <button
-              type="button"
-              onClick={this.handleRecover}
-              className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#FF6A00] hover:bg-[#ff7e24] text-[#08121B] font-black text-xs uppercase tracking-wider cursor-pointer transition-colors"
-            >
-              {this.props.onReset ? 'Close & Retry' : 'Reload Page'}
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={this.handleRetryInPlace}
+                className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#FF6A00] hover:bg-[#ff7e24] text-[#08121B] font-black text-xs uppercase tracking-wider cursor-pointer transition-colors"
+              >
+                Try Again
+              </button>
+              <button
+                type="button"
+                onClick={this.handleRecover}
+                className="min-h-[44px] px-6 py-2.5 rounded-xl bg-black/[0.08] dark:bg-white/[0.1] hover:bg-black/[0.14] dark:hover:bg-white/[0.18] text-slate-900 dark:text-white font-bold text-xs uppercase tracking-wider cursor-pointer transition-colors"
+              >
+                {this.props.onReset ? 'Close' : 'Reload Page'}
+              </button>
+            </div>
           </div>
         </div>
       );

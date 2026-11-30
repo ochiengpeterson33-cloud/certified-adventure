@@ -144,6 +144,17 @@ async function supabaseRestGet(relativePath) {
   }
 }
 
+function extractRpcErrorMessage(parsed, fnName, status) {
+  const candidates = [parsed?.message, parsed?.error, parsed?.details, parsed?.hint];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+    if (candidate && typeof candidate === 'object' && typeof candidate.message === 'string' && candidate.message.trim()) {
+      return candidate.message.trim();
+    }
+  }
+  return `RPC ${fnName} failed (${status})`;
+}
+
 async function supabaseRpc(fnName, args = {}, authHeader = null, useServiceRole = false) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
@@ -175,7 +186,7 @@ async function supabaseRpc(fnName, args = {}, authHeader = null, useServiceRole 
       parsed = { raw: text };
     }
     if (!res.ok) {
-      const err = new Error(parsed?.message || parsed?.error || `RPC ${fnName} failed (${res.status})`);
+      const err = new Error(extractRpcErrorMessage(parsed, fnName, res.status));
       err.status = res.status;
       err.code = parsed?.code;
       err.details = parsed;

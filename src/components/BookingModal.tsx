@@ -22,7 +22,12 @@ import confetti from 'canvas-confetti';
 import { supabase } from '../lib/supabase';
 import { useEvents } from '../hooks/useSupabaseData';
 import { useAuth } from '../contexts/AuthContext';
-import { useEventBusBooking, type ConfirmedBookingPayload, type LiveSeatStatusEntry } from '../hooks/useEventBusBooking';
+import {
+  useEventBusBooking,
+  toErrorMessage,
+  type ConfirmedBookingPayload,
+  type LiveSeatStatusEntry,
+} from '../hooks/useEventBusBooking';
 import { BusSeatMap } from './BusSeatMap';
 import { EventTicketPass } from './EventTicketPass';
 import { CaptchaField, isCaptchaConfigured } from './CaptchaField';
@@ -47,6 +52,7 @@ type PaymentProviderChoice = 'mpesa' | 'paystack' | 'instant_checkout';
 const COACH_PRESET_KEY = '2+1_vip' as const;
 
 function formatCountdown(secondsLeft: number): string {
+  if (!Number.isFinite(secondsLeft)) return '00:00';
   const s = Math.max(0, Math.floor(secondsLeft));
   const m = Math.floor(s / 60);
   const rem = s % 60;
@@ -107,11 +113,17 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [selectedEventBusId, setSelectedEventBusId] = useState<string>('');
   const [flowStep, setFlowStep] = useState<BookingFlowStep>('seats');
   const [seatActionLoading, setSeatActionLoading] = useState(false);
-  const [seatNotice, setSeatNotice] = useState<{ type: 'error' | 'info'; message: string } | null>(null);
+  const [seatNotice, setSeatNotice] = useState<{
+    type: 'error' | 'info';
+    message: string;
+    onRetry?: () => void;
+  } | null>(null);
   const [confirmedBooking, setConfirmedBooking] = useState<ConfirmedBookingPayload | null>(null);
   const [paymentProvider, setPaymentProvider] = useState<PaymentProviderChoice>('instant_checkout');
   const [paymentProcessing, setPaymentProcessing] = useState(false);
   const [countdownSeconds, setCountdownSeconds] = useState<number>(0);
+  const eventSeatLockRef = useRef(false);
+  const localSeatLockRef = useRef(false);
 
   // Live Trip / Unconfigured Event 32-Seater Coach Seat State
   const [localSelectedSeats, setLocalSelectedSeats] = useState<string[]>([]);
@@ -161,14 +173,15 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const coachLayoutConfig = useMemo(() => BUS_LAYOUT_PRESETS[COACH_PRESET_KEY].config, []);
 
   const fallbackBasePrice = useMemo(() => {
-    const rawPrice = matchedEvent?.price ?? activeEvent?.price;
+    const rawPrice =
+      matchedEvent?.ticket_price ?? matchedEvent?.price ?? activeEvent?.ticket_price ?? activeEvent?.price;
     if (typeof rawPrice === 'number' && Number.isFinite(rawPrice)) return rawPrice;
     if (typeof rawPrice === 'string') {
       const parsed = Number(rawPrice.replace(/[^0-9.]/g, ''));
       if (Number.isFinite(parsed) && parsed > 0) return parsed;
     }
     return 0;
-  }, [matchedEvent?.price, activeEvent?.price]);
+  }, [matchedEvent?.ticket_price, matchedEvent?.price, activeEvent?.ticket_price, activeEvent?.price]);
 
   const coachBusGrid = useMemo(
     () => generateBusGrid(coachLayoutConfig, fallbackBasePrice),
@@ -186,31 +199,33 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     return `trip:${slug}:${travelDate || 'any'}`;
   }, [effectiveEventId, packageTitle, activeEvent?.title, travelDate]);
 
-  const applyTripSeatList = useCallback((rows: any[], coachId: string) => {
+  const applyTripSeatList = useCallback((rows: unknown, coachId: string) => {
+    if (!Array.isArray(rows)) return;
     const nextMap: Record<string, LiveSeatStatusEntry> = {};
     const mineSeats: string[] = [];
     let minExpiryMs = Infinity;
     let minExpiryIso: string | null = null;
 
-    for (const row of rows || []) {
-      if (!row?.seat_number) continue;
+    for (const row of rows) {
+      if (!row || typeof row !== 'object' || !row.seat_number) continue;
       const seatKey = String(row.seat_number).toUpperCase();
       const isMine = row.state === 'SELECTED' || (row.state === 'HELD' && Boolean(row.is_mine));
+      const expiresAt = typeof row.expires_at === 'string' ? row.expires_at : null;
       nextMap[seatKey] = {
         event_bus_id: coachId,
         seat_number: seatKey,
-        state: isMine ? 'SELECTED' : (row.state as SeatVisualState),
+        state: isMine ? 'SELECTED' : ((typeof row.state === 'string' ? row.state : 'AVAILABLE') as SeatVisualState),
         seat_category: 'standard',
-        expires_at: row.expires_at || null,
+        expires_at: expiresAt,
         is_mine: isMine,
       };
       if (isMine) {
         mineSeats.push(seatKey);
-        if (row.expires_at) {
-          const ms = new Date(row.expires_at).getTime();
+        if (expiresAt) {
+          const ms = new Date(expiresAt).getTime();
           if (Number.isFinite(ms) && ms < minExpiryMs) {
             minExpiryMs = ms;
-            minExpiryIso = row.expires_at;
+            minExpiryIso = expiresAt;
           }
         }
       }
@@ -220,6 +235,38 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     setLocalSelectedSeats(mineSeats.sort());
     setTripHoldExpiresAt(minExpiryIso);
   }, []);
+
+  const applyOptimisticTripSeats = useCallback(
+    (heldSeats: string[], expiresAt: string | null) => {
+      const heldSet = new Set(heldSeats.map((s) => String(s).toUpperCase()));
+      setTripSeatStates((prev) => {
+        const next: Record<string, LiveSeatStatusEntry> = {};
+        for (const [seatKey, entry] of Object.entries(prev || {})) {
+          if (!entry || typeof entry !== 'object' || !('state' in entry)) continue;
+          const typedEntry = entry as LiveSeatStatusEntry;
+          const isMineEntry =
+            typedEntry.state === 'SELECTED' || (typedEntry.state === 'HELD' && Boolean(typedEntry.is_mine));
+          if (isMineEntry && !heldSet.has(seatKey)) continue;
+          next[seatKey] = typedEntry;
+        }
+        for (const seatKey of heldSet) {
+          next[seatKey] = {
+            event_bus_id: COACH_PRESET_KEY,
+            seat_number: seatKey,
+            state: 'SELECTED',
+            seat_category: 'standard',
+            expires_at: expiresAt,
+            is_mine: true,
+          };
+        }
+        return next;
+      });
+      const sorted = Array.from(heldSet).sort();
+      setLocalSelectedSeats(sorted);
+      setTripHoldExpiresAt(sorted.length > 0 ? expiresAt : null);
+    },
+    []
+  );
 
   const fetchTripSeats = useCallback(
     async (silent = true) => {
@@ -232,12 +279,26 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           )}&holdToken=${encodeURIComponent(holdToken)}`,
           { headers: { Accept: 'application/json' }, cache: 'no-store' }
         );
-        const json = await res.json().catch(() => null);
+        const ct = res.headers.get('content-type') || '';
+        const json = ct.includes('application/json') ? await res.json().catch(() => null) : null;
         if (res.ok && json?.ok && Array.isArray(json.seat_states)) {
           applyTripSeatList(json.seat_states, COACH_PRESET_KEY);
+          return;
         }
-      } catch {
-        // ignore transient poll errors
+        if (res.status === 404 || res.status === 503 || !ct.includes('application/json')) {
+          const { data: rpcData } = await supabase.rpc('get_trip_booking_seats', {
+            p_scope_key: tripScopeKey,
+            p_coach_preset: COACH_PRESET_KEY,
+            p_hold_token: holdToken,
+          });
+          if (rpcData?.ok && Array.isArray(rpcData.seat_states)) {
+            applyTripSeatList(rpcData.seat_states, COACH_PRESET_KEY);
+          }
+        }
+      } catch (err) {
+        if (!silent) {
+          console.error('[BookingModal] fetchTripSeats failed:', err);
+        }
       } finally {
         if (!silent) setTripSeatLoading(false);
       }
@@ -249,7 +310,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     async (seats?: string[]) => {
       if (!tripScopeKey || !holdToken) return;
       try {
-        await fetch('/api/trip-booking/seats/release', {
+        const res = await fetch('/api/trip-booking/seats/release', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify({
@@ -259,15 +320,23 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             seatNumbers: seats || null,
           }),
         });
-      } catch {
-        // ignore
+        if (res.status === 404 || res.status === 503 || !(res.headers.get('content-type') || '').includes('application/json')) {
+          await supabase.rpc('release_trip_seats', {
+            p_scope_key: tripScopeKey,
+            p_coach_preset: COACH_PRESET_KEY,
+            p_hold_token: holdToken,
+            p_seat_numbers: seats || null,
+          });
+        }
+      } catch (err) {
+        console.error('[BookingModal] releaseTripSeats error:', err);
       }
     },
     [tripScopeKey, holdToken]
   );
 
   const handleToggleLocalSeat = async (cell: GeneratedSeatCell, currentState: SeatVisualState) => {
-    if (!cell.seatNumber || cell.isDisabled || tripSeatActionLoading) return;
+    if (!cell.seatNumber || cell.isDisabled || tripSeatActionLoading || localSeatLockRef.current) return;
     if (currentState !== 'AVAILABLE' && currentState !== 'SELECTED') return;
 
     const seatKey = cell.seatNumber.toUpperCase();
@@ -291,6 +360,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         ? localSelectedSeats.filter((s) => s !== seatKey)
         : [...localSelectedSeats, seatKey].sort();
 
+    localSeatLockRef.current = true;
     setTripSeatActionLoading(true);
     setSeatNotice(null);
     try {
@@ -310,24 +380,76 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           replace: true,
         }),
       });
-      const json = await res.json().catch(() => null);
+      const ct = res.headers.get('content-type') || '';
+      let resultStatusOk = res.ok;
+      let json = ct.includes('application/json') ? await res.json().catch(() => null) : null;
+
+      if (res.status === 404 || res.status === 503 || !ct.includes('application/json')) {
+        const { data: rpcData, error: rpcErr } = await supabase.rpc('hold_trip_seats', {
+          p_scope_key: tripScopeKey,
+          p_coach_preset: COACH_PRESET_KEY,
+          p_seat_numbers: nextSeats,
+          p_hold_token: holdToken,
+          p_replace: true,
+        });
+        if (rpcErr) {
+          console.error('[BookingModal] hold_trip_seats RPC error:', rpcErr);
+          json = { ok: false, error: toErrorMessage(rpcErr, 'Could not lock seat right now. Please try again.') };
+          resultStatusOk = false;
+        } else {
+          json = rpcData;
+          resultStatusOk = Boolean(rpcData?.ok);
+        }
+      }
+
+      if (resultStatusOk && json?.ok) {
+        if (Array.isArray(json.seat_states)) {
+          applyTripSeatList(json.seat_states, COACH_PRESET_KEY);
+        } else {
+          const heldList = Array.isArray(json.held_seats) ? json.held_seats : nextSeats;
+          const expiresAt = typeof json.expires_at === 'string' ? json.expires_at : null;
+          applyOptimisticTripSeats(heldList, expiresAt);
+          void fetchTripSeats(true);
+        }
+        return;
+      }
+
       if (Array.isArray(json?.seat_states)) {
         applyTripSeatList(json.seat_states, COACH_PRESET_KEY);
-      } else {
-        await fetchTripSeats(true);
+      } else if (json?.conflict) {
+        void fetchTripSeats(true);
       }
-      if (!res.ok || !json?.ok) {
-        setSeatNotice({
-          type: 'error',
-          message: json?.error || `Seat ${seatKey} is already booked or held by another traveler.`,
-        });
-      }
-    } catch {
+
+      console.error('[BookingModal] hold trip seat rejected:', { seatKey, status: res.status, json });
       setSeatNotice({
         type: 'error',
-        message: 'Could not lock seat right now. Please try again.',
+        message: toErrorMessage(
+          json,
+          res.status >= 500
+            ? 'Temporary server issue while updating your seat. Your selection is preserved — please retry.'
+            : `Seat ${seatKey} is already booked or held by another traveler.`
+        ),
+        onRetry:
+          !json?.conflict && res.status !== 409
+            ? () => {
+                void handleToggleLocalSeat(cell, currentState);
+              }
+            : undefined,
+      });
+    } catch (err) {
+      console.error('[BookingModal] handleToggleLocalSeat network/runtime error:', err);
+      setSeatNotice({
+        type: 'error',
+        message: toErrorMessage(
+          err,
+          'Temporary connection issue while locking your seat. Your current selection is preserved.'
+        ),
+        onRetry: () => {
+          void handleToggleLocalSeat(cell, currentState);
+        },
       });
     } finally {
+      localSeatLockRef.current = false;
       setTripSeatActionLoading(false);
     }
   };
@@ -424,8 +546,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   const mySelectedSeats = useMemo(() => {
     const seats: string[] = [];
-    for (const [seatNum, info] of Object.entries(activeBusSeatStates || {}) as Array<[string, LiveSeatStatusEntry]>) {
-      if (info && (info.state === 'SELECTED' || (info.state === 'HELD' && info.is_mine))) {
+    const safeStates = activeBusSeatStates && typeof activeBusSeatStates === 'object' ? activeBusSeatStates : {};
+    for (const [seatNum, info] of Object.entries(safeStates) as Array<[string, LiveSeatStatusEntry]>) {
+      if (info && typeof info === 'object' && (info.state === 'SELECTED' || (info.state === 'HELD' && info.is_mine))) {
         seats.push(seatNum);
       }
     }
@@ -439,7 +562,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       const exp = activeBusSeatStates[s]?.expires_at;
       if (!exp) continue;
       const t = new Date(exp).getTime();
-      if (t < minMs) {
+      if (Number.isFinite(t) && t < minMs) {
         minMs = t;
         minIso = exp;
       }
@@ -458,9 +581,17 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       return;
     }
 
+    const targetMs = new Date(earliestHoldExpiryIso).getTime();
+    if (!Number.isFinite(targetMs)) {
+      setCountdownSeconds(0);
+      prevCountdownRef.current = 0;
+      return;
+    }
+
     const updateTick = () => {
-      const serverNow = Date.now() + busContext.serverTimeOffsetMs;
-      const diffSec = Math.max(0, Math.floor((new Date(earliestHoldExpiryIso).getTime() - serverNow) / 1000));
+      const offset = Number.isFinite(busContext.serverTimeOffsetMs) ? busContext.serverTimeOffsetMs : 0;
+      const serverNow = Date.now() + offset;
+      const diffSec = Math.max(0, Math.floor((targetMs - serverNow) / 1000));
       setCountdownSeconds(diffSec);
       if (prevCountdownRef.current > 0 && diffSec === 0 && flowStep !== 'confirmed') {
         setSeatNotice({
@@ -545,9 +676,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   }, [isOpen, handleCloseWithCleanup]);
 
   const handleToggleSeat = async (cell: GeneratedSeatCell, currentState: SeatVisualState) => {
-    if (!activeBus || !cell.seatNumber || seatActionLoading) return;
+    if (!activeBus || !cell.seatNumber || cell.isDisabled || seatActionLoading || eventSeatLockRef.current) return;
     if (currentState !== 'AVAILABLE' && currentState !== 'SELECTED') return;
 
+    eventSeatLockRef.current = true;
     setSeatActionLoading(true);
     setSeatNotice(null);
     const seatNum = cell.seatNumber.toUpperCase();
@@ -559,17 +691,29 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     try {
       const res = await holdSeats(activeBus.event_bus_id, nextSeats, true);
       if (!res?.ok) {
+        const isTransient = Boolean((res as any)?.transient);
+        console.error('[BookingModal] handleToggleSeat failed:', { seatNum, res });
         setSeatNotice({
           type: 'error',
-          message: res?.error || 'This seat is no longer available. Map updated.',
+          message: toErrorMessage(res, 'This seat is no longer available. Map updated.'),
+          onRetry: isTransient
+            ? () => {
+                void handleToggleSeat(cell, currentState);
+              }
+            : undefined,
         });
       }
     } catch (err: any) {
+      console.error('[BookingModal] handleToggleSeat exception:', err);
       setSeatNotice({
         type: 'error',
-        message: err?.message || 'Unable to lock this seat right now. Please try again.',
+        message: toErrorMessage(err, 'Unable to lock this seat right now. Your selection is preserved — please try again.'),
+        onRetry: () => {
+          void handleToggleSeat(cell, currentState);
+        },
       });
     } finally {
+      eventSeatLockRef.current = false;
       setSeatActionLoading(false);
     }
   };
@@ -630,11 +774,12 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           },
         }),
       });
-      const initJson = await initRes.json();
+      const initJson = await initRes.json().catch(() => null);
       if (!initRes.ok || !initJson?.ok) {
+        console.error('[BookingModal] Checkout init failed:', { status: initRes.status, initJson });
         setSeatNotice({
           type: 'error',
-          message: initJson?.error || 'Could not initiate checkout. Please check your selected seats.',
+          message: toErrorMessage(initJson, 'Could not initiate checkout. Please check your selected seats.'),
         });
         await refreshContext();
         return;
@@ -660,11 +805,12 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           expectedAmountHint: initJson.expected_amount,
         }),
       });
-      const verifyJson = await verifyRes.json();
+      const verifyJson = await verifyRes.json().catch(() => null);
       if (!verifyRes.ok || !verifyJson?.ok) {
+        console.error('[BookingModal] Payment verify failed:', { status: verifyRes.status, verifyJson });
         setSeatNotice({
           type: 'error',
-          message: verifyJson?.error || 'Payment could not be completed. Released seat holds safely.',
+          message: toErrorMessage(verifyJson, 'Payment could not be completed. Released seat holds safely.'),
         });
         setFlowStep('seats');
         await refreshContext();
@@ -680,9 +826,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         // ignore
       }
     } catch (err: any) {
+      console.error('[BookingModal] Checkout network/runtime error:', err);
       setSeatNotice({
         type: 'error',
-        message: err?.message || 'Network error while processing booking.',
+        message: toErrorMessage(err, 'Network error while processing booking. Please try again.'),
       });
     } finally {
       setPaymentProcessing(false);
@@ -715,6 +862,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     setSeatNotice(null);
 
     let rollbackToken: string | null = null;
+    let usedDirectRpcConfirm = false;
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const authHeader = sessionData?.session?.access_token
@@ -731,8 +879,28 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           holdToken,
         }),
       });
-      const confirmJson = await confirmRes.json().catch(() => null);
-      if (!confirmRes.ok || !confirmJson?.ok) {
+      const ct = confirmRes.headers.get('content-type') || '';
+      let confirmOk = confirmRes.ok;
+      let confirmJson = ct.includes('application/json') ? await confirmRes.json().catch(() => null) : null;
+
+      if (confirmRes.status === 404 || confirmRes.status === 503 || !ct.includes('application/json')) {
+        usedDirectRpcConfirm = true;
+        const { data: rpcData, error: rpcErr } = await supabase.rpc('confirm_trip_seats', {
+          p_scope_key: tripScopeKey,
+          p_coach_preset: COACH_PRESET_KEY,
+          p_seat_numbers: localSelectedSeats,
+          p_hold_token: holdToken,
+        });
+        if (rpcErr) {
+          confirmJson = { ok: false, error: toErrorMessage(rpcErr, 'Could not confirm selected seats.') };
+          confirmOk = false;
+        } else {
+          confirmJson = rpcData;
+          confirmOk = Boolean(rpcData?.ok);
+        }
+      }
+
+      if (!confirmOk || !confirmJson?.ok) {
         if (Array.isArray(confirmJson?.seat_states)) {
           applyTripSeatList(confirmJson.seat_states, COACH_PRESET_KEY);
         } else {
@@ -741,9 +909,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         setFlowStep('seats');
         setSeatNotice({
           type: 'error',
-          message:
-            confirmJson?.error ||
-            'One or more selected seats were just booked by another user. Please choose available seats.',
+          message: toErrorMessage(
+            confirmJson,
+            'One or more selected seats were just booked by another user. Please choose available seats.'
+          ),
         });
         return false;
       }
@@ -767,7 +936,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       });
 
       if (error) {
-        if (rollbackToken) {
+        if (rollbackToken && !usedDirectRpcConfirm) {
           await fetch('/api/trip-booking/seats/rollback', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -779,6 +948,17 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               rollbackToken,
             }),
           }).catch(() => {});
+        } else if (usedDirectRpcConfirm) {
+          try {
+            await supabase.rpc('rollback_trip_seats', {
+              p_scope_key: tripScopeKey,
+              p_coach_preset: COACH_PRESET_KEY,
+              p_seat_numbers: localSelectedSeats,
+              p_hold_token: holdToken,
+            });
+          } catch {
+            // ignore rollback network failure
+          }
         }
         throw error;
       }
@@ -801,7 +981,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       return true;
     } catch (error: any) {
       console.error('Error submitting booking:', error);
-      const errorMessage = error?.message || error?.error_description || JSON.stringify(error);
+      const errorMessage = toErrorMessage(error, 'Unexpected booking error');
       setErrorMsg(`Booking failed: ${errorMessage}. Please check your details and try again.`);
       return false;
     } finally {
@@ -1027,8 +1207,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       prevTripCountdownRef.current = 0;
       return;
     }
+    const targetMs = new Date(tripHoldExpiresAt).getTime();
+    if (!Number.isFinite(targetMs)) {
+      setTripCountdownSeconds(0);
+      prevTripCountdownRef.current = 0;
+      return;
+    }
     const tick = () => {
-      const sec = Math.max(0, Math.floor((new Date(tripHoldExpiresAt).getTime() - Date.now()) / 1000));
+      const sec = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
       setTripCountdownSeconds(sec);
       if (prevTripCountdownRef.current > 0 && sec === 0 && !submitted) {
         setSeatNotice({
@@ -1079,11 +1265,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   const displayDate = useMemo(() => {
     if (hasAssignedBuses && busContext?.event?.event_date) {
-      return new Date(busContext.event.event_date).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      });
+      const parsedEventDate = new Date(busContext.event.event_date);
+      if (!Number.isNaN(parsedEventDate.getTime())) {
+        return parsedEventDate.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        });
+      }
     }
     if (travelDate) {
       const parsed = new Date(`${travelDate}T00:00:00`);
@@ -1095,7 +1284,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         });
       }
     }
-    return travelDate;
+    return travelDate || '';
   }, [hasAssignedBuses, busContext?.event?.event_date, travelDate]);
 
   const fallbackFareEstimate = useMemo(
@@ -1482,7 +1671,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
                           {isCaptchaConfigured && (
                             <CaptchaField
-                              onToken={setCaptchaToken}
+                              onTokenChange={setCaptchaToken}
                               resetSignal={captchaResetSignal}
                             />
                           )}
@@ -1580,7 +1769,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                         }`}
                       >
                         <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                        <span>{seatNotice?.message || busContextError}</span>
+                        <span className="flex-1">
+                          {toErrorMessage(seatNotice?.message || busContextError, 'Unable to update your booking.')}
+                        </span>
                       </div>
                     )}
 
@@ -1876,14 +2067,36 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       {/* Error / Conflict Notification */}
                       {(errorMsg || seatNotice || busContextError) && (
                         <div
-                          className={`py-3 px-4 rounded-xl text-xs flex items-start gap-2.5 ${
+                          className={`py-3 px-4 rounded-xl text-xs flex items-start justify-between gap-2.5 ${
                             seatNotice?.type === 'info'
                               ? 'bg-sky-500/12 text-sky-700 dark:text-sky-200'
                               : 'bg-red-500/12 text-red-700 dark:text-red-200'
                           }`}
                         >
-                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                          <span>{errorMsg || seatNotice?.message || busContextError}</span>
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                            <span className="break-words">
+                              {toErrorMessage(
+                                errorMsg || seatNotice?.message || busContextError,
+                                'Unable to update your seat selection right now. Please try again.'
+                              )}
+                            </span>
+                          </div>
+                          {(seatNotice?.onRetry || busContextError) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (seatNotice?.onRetry) {
+                                  seatNotice.onRetry();
+                                } else {
+                                  void refreshContext();
+                                }
+                              }}
+                              className="shrink-0 px-2.5 py-1 rounded-lg bg-red-600/20 hover:bg-red-600/30 font-bold text-[11px] uppercase tracking-wider cursor-pointer transition-colors"
+                            >
+                              Retry
+                            </button>
+                          )}
                         </div>
                       )}
 
@@ -1924,10 +2137,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                                 bus.ticket_price,
                                 bus.category_prices
                               );
+                              const rawBusStates = busContext.seatStates?.[bus.event_bus_id];
                               const busStates: Record<string, LiveSeatStatusEntry> =
-                                busContext.seatStates?.[bus.event_bus_id] || {};
+                                rawBusStates && typeof rawBusStates === 'object' ? rawBusStates : {};
                               const unavailableCount = Object.values(busStates).filter(
-                                (s) => s.state === 'BOOKED' || s.state === 'UNAVAILABLE' || s.state === 'HELD'
+                                (s) => s && (s.state === 'BOOKED' || s.state === 'UNAVAILABLE' || s.state === 'HELD')
                               ).length;
                               const freeCount = Math.max(0, busGrid.bookableSeatCount - unavailableCount);
                               const isCurrent = bus.event_bus_id === activeBus.event_bus_id;

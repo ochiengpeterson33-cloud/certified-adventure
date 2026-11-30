@@ -206,6 +206,41 @@ export const BUS_LAYOUT_PRESETS: Record<
   },
 };
 
+const VALID_CATEGORY_KEYS: SeatCategoryKey[] = ['standard', 'vip', 'window', 'recliner'];
+
+function sanitizeCategoryKey(val: unknown, fallback: SeatCategoryKey = 'standard'): SeatCategoryKey {
+  if (typeof val === 'string') {
+    const clean = val.trim().toLowerCase() as SeatCategoryKey;
+    if (VALID_CATEGORY_KEYS.includes(clean)) return clean;
+  }
+  return fallback;
+}
+
+function sanitizeSeatCategoryConfig(
+  rawCat: any,
+  fallback: SeatCategoryConfig
+): SeatCategoryConfig {
+  if (!rawCat || typeof rawCat !== 'object') {
+    return { ...fallback };
+  }
+  const label =
+    typeof rawCat.label === 'string' && rawCat.label.trim() ? rawCat.label.trim() : fallback.label;
+  const color =
+    typeof rawCat.color === 'string' && rawCat.color.trim() ? rawCat.color.trim() : fallback.color;
+  const priceDelta =
+    rawCat.priceDelta !== undefined && rawCat.priceDelta !== null && Number.isFinite(Number(rawCat.priceDelta))
+      ? Number(rawCat.priceDelta)
+      : fallback.priceDelta;
+  const priceOverride =
+    rawCat.priceOverride !== undefined &&
+    rawCat.priceOverride !== null &&
+    rawCat.priceOverride !== '' &&
+    Number.isFinite(Number(rawCat.priceOverride))
+      ? Number(rawCat.priceOverride)
+      : null;
+  return { label, color, priceDelta, priceOverride };
+}
+
 export function normalizeBusLayout(rawInput: any): BusLayoutConfig {
   const base = BUS_LAYOUT_PRESETS['2+2_diagram_38'].config;
   let raw = rawInput;
@@ -234,11 +269,36 @@ export function normalizeBusLayout(rawInput: any): BusLayoutConfig {
   const backRowSeats = clampInt(raw.backRowSeats, maxBack, 2, Math.max(maxBack, 7));
 
   const mergedCategories: Record<SeatCategoryKey, SeatCategoryConfig> = {
-    standard: { ...DEFAULT_SEAT_CATEGORIES.standard, ...(raw.categories?.standard || {}) },
-    vip: { ...DEFAULT_SEAT_CATEGORIES.vip, ...(raw.categories?.vip || {}) },
-    window: { ...DEFAULT_SEAT_CATEGORIES.window, ...(raw.categories?.window || {}) },
-    recliner: { ...DEFAULT_SEAT_CATEGORIES.recliner, ...(raw.categories?.recliner || {}) },
+    standard: sanitizeSeatCategoryConfig(raw.categories?.standard, DEFAULT_SEAT_CATEGORIES.standard),
+    vip: sanitizeSeatCategoryConfig(raw.categories?.vip, DEFAULT_SEAT_CATEGORIES.vip),
+    window: sanitizeSeatCategoryConfig(raw.categories?.window, DEFAULT_SEAT_CATEGORIES.window),
+    recliner: sanitizeSeatCategoryConfig(raw.categories?.recliner, DEFAULT_SEAT_CATEGORIES.recliner),
   };
+
+  const normalizedSeatCategories: Record<string, SeatCategoryKey> = {};
+  if (raw.seatCategories && typeof raw.seatCategories === 'object' && !Array.isArray(raw.seatCategories)) {
+    for (const [k, v] of Object.entries(raw.seatCategories)) {
+      const seatKey = String(k || '').trim().toUpperCase();
+      if (!seatKey) continue;
+      normalizedSeatCategories[seatKey] = sanitizeCategoryKey(v, 'standard');
+    }
+  }
+
+  const normalizedOverrides: Record<string, string> = {};
+  if (
+    raw.seatLabelOverrides &&
+    typeof raw.seatLabelOverrides === 'object' &&
+    !Array.isArray(raw.seatLabelOverrides)
+  ) {
+    for (const [k, v] of Object.entries(raw.seatLabelOverrides)) {
+      const seatKey = String(k || '').trim().toUpperCase();
+      if (!seatKey || v === null || v === undefined) continue;
+      const overrideVal = typeof v === 'string' || typeof v === 'number' ? String(v).trim().toUpperCase() : '';
+      if (overrideVal) {
+        normalizedOverrides[seatKey] = overrideVal;
+      }
+    }
+  }
 
   return {
     template: ['2+2_diagram_38', '2+2_coach', '2+1_vip', '3+2_shuttle', 'coaster_28', 'custom'].includes(
@@ -263,14 +323,13 @@ export function normalizeBusLayout(rawInput: any): BusLayoutConfig {
     backRowSeats,
     seatNumberingMode: raw.seatNumberingMode === 'sequential' ? 'sequential' : 'alphanumeric',
     disabledSeats: Array.isArray(raw.disabledSeats)
-      ? raw.disabledSeats.map((s: unknown) => String(s).trim().toUpperCase()).filter(Boolean)
+      ? raw.disabledSeats
+          .filter((s: unknown) => s !== null && s !== undefined)
+          .map((s: unknown) => String(s).trim().toUpperCase())
+          .filter(Boolean)
       : [],
-    seatCategories:
-      raw.seatCategories && typeof raw.seatCategories === 'object' ? { ...raw.seatCategories } : {},
-    seatLabelOverrides:
-      raw.seatLabelOverrides && typeof raw.seatLabelOverrides === 'object'
-        ? { ...raw.seatLabelOverrides }
-        : {},
+    seatCategories: normalizedSeatCategories,
+    seatLabelOverrides: normalizedOverrides,
     categories: mergedCategories,
   };
 }

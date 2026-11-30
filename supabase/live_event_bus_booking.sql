@@ -1824,7 +1824,7 @@ BEGIN
     RETURN jsonb_build_object(
       'ok', false,
       'conflict', true,
-      'conflicted_seats', v_conflicts,
+      'conflicted_seats', to_jsonb(v_conflicts),
       'error', 'Seat(s) ' || array_to_string(v_conflicts, ', ') || ' are already booked or held by another traveler.'
     );
   END IF;
@@ -1838,7 +1838,14 @@ BEGIN
       AND public.trip_seat_reservations.hold_token = v_token;
   END LOOP;
 
-  RETURN jsonb_build_object('ok', true, 'held_seats', v_seats, 'expires_at', v_expires_at);
+  RETURN jsonb_build_object('ok', true, 'held_seats', to_jsonb(v_seats), 'expires_at', v_expires_at);
+EXCEPTION
+  WHEN unique_violation THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'conflict', true,
+      'error', 'One or more selected seats were just reserved by another traveler. Please pick another seat.'
+    );
 END;
 $$;
 
@@ -1926,7 +1933,7 @@ BEGIN
     RETURN jsonb_build_object(
       'ok', false,
       'conflict', true,
-      'conflicted_seats', v_conflicts,
+      'conflicted_seats', to_jsonb(v_conflicts),
       'error', 'Seat(s) ' || array_to_string(v_conflicts, ', ') || ' were already booked by another traveler.'
     );
   END IF;
@@ -1935,10 +1942,19 @@ BEGIN
     INSERT INTO public.trip_seat_reservations (scope_key, coach_preset, seat_number, state, hold_token, user_id, expires_at)
     VALUES (v_scope, v_preset, v_seat, 'BOOKED', v_token, auth.uid(), NULL)
     ON CONFLICT (scope_key, coach_preset, seat_number) WHERE state IN ('HELD', 'BOOKED', 'UNAVAILABLE')
-    DO UPDATE SET state = 'BOOKED', hold_token = v_token, expires_at = NULL, updated_at = NOW();
+    DO UPDATE SET state = 'BOOKED', hold_token = v_token, expires_at = NULL, updated_at = NOW()
+    WHERE public.trip_seat_reservations.state = 'HELD'
+      AND public.trip_seat_reservations.hold_token = v_token;
   END LOOP;
 
-  RETURN jsonb_build_object('ok', true, 'booked_seats', v_seats);
+  RETURN jsonb_build_object('ok', true, 'booked_seats', to_jsonb(v_seats));
+EXCEPTION
+  WHEN unique_violation THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'conflict', true,
+      'error', 'One or more selected seats were just booked by another traveler. Please choose available seats.'
+    );
 END;
 $$;
 
