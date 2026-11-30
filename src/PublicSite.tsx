@@ -135,6 +135,8 @@ export function PublicSite() {
   }, [location.pathname, location.hash]);
 
   const handleOpenBookingModal = (destination?: string, packageTitle?: string, eventId?: string) => {
+    setSelectedExperience(null);
+    setIsAiPlannerOpen(false);
     setBookingDestination(destination || 'Maasai Mara');
     setBookingPackageTitle(packageTitle || '');
     setBookingEventId(eventId);
