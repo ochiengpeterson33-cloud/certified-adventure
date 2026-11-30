@@ -206,8 +206,16 @@ export const BUS_LAYOUT_PRESETS: Record<
   },
 };
 
-export function normalizeBusLayout(raw: any): BusLayoutConfig {
+export function normalizeBusLayout(rawInput: any): BusLayoutConfig {
   const base = BUS_LAYOUT_PRESETS['2+2_diagram_38'].config;
+  let raw = rawInput;
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      raw = null;
+    }
+  }
   if (!raw || typeof raw !== 'object') {
     return structuredClone(base);
   }

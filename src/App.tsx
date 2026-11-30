@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { PublicSite } from './PublicSite';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { useCart } from './contexts/CartContext';
 
 const lazyNamed = <T extends React.ComponentType<any>>(
@@ -63,8 +64,9 @@ export default function App() {
   return (
     <>
       <LazyCartDrawer />
-      <Suspense fallback={<RouteFallback />}>
-        <Routes>
+      <ErrorBoundary>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
           <Route path="/" element={<PublicSite />} />
           {/* Direct section routes pointing to PublicSite */}
           <Route path="/home" element={<PublicSite />} />
@@ -122,8 +124,9 @@ export default function App() {
 
           {/* Catch-all fallback: redirect any unknown URL to home instead of showing 404 */}
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
     </>
   );
 }

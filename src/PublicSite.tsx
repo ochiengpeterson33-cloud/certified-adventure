@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, Suspense, lazy } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Navbar } from './components/Navbar';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Hero } from './components/Hero';
 import { OurExperiences } from './components/OurExperiences';
 import { AdventuresSection } from './components/AdventuresSection';
@@ -336,15 +337,20 @@ export function PublicSite() {
       )}
 
       {hasOpenedBooking && (
-        <Suspense fallback={null}>
-          <BookingModal
-            isOpen={isBookingModalOpen}
-            onClose={() => setIsBookingModalOpen(false)}
-            destination={bookingDestination}
-            packageTitle={bookingPackageTitle}
-            eventId={bookingEventId}
-          />
-        </Suspense>
+        <ErrorBoundary
+          fallbackTitle="Booking Screen Interrupted"
+          onReset={() => setIsBookingModalOpen(false)}
+        >
+          <Suspense fallback={null}>
+            <BookingModal
+              isOpen={isBookingModalOpen}
+              onClose={() => setIsBookingModalOpen(false)}
+              destination={bookingDestination}
+              packageTitle={bookingPackageTitle}
+              eventId={bookingEventId}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {hasOpenedAiPlanner && (

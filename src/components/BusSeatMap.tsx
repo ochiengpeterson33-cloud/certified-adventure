@@ -103,7 +103,7 @@ export const BusSeatMap: React.FC<BusSeatMapProps> = ({
     let backrestColor = '#111827';
     if (state === 'SELECTED') {
       cushionClass =
-        'bg-[#FF6A00] text-[#08121B] shadow-[0_6px_16px_rgba(255,106,0,0.45)] ring-2 ring-[#FF6A00]/70 scale-[1.03]';
+        'bg-[#FF6A00] text-[#08121B] shadow-[0_6px_16px_rgba(255,106,0,0.45)] ring-2 ring-[#FF6A00]/70';
       backrestColor = '#7C2D12';
     } else if (state === 'BOOKED') {
       cushionClass = 'bg-slate-300 dark:bg-slate-700/80 text-slate-500 dark:text-slate-400';
@@ -139,10 +139,10 @@ export const BusSeatMap: React.FC<BusSeatMapProps> = ({
         disabled={!isClickable}
         aria-disabled={!isClickable}
         onClick={() => isClickable && onToggleSeat(cell, state)}
-        title={`${cell.seatNumber} • ${cell.categoryLabel} (${currency} ${cell.unitPrice.toLocaleString()}) — ${statusLabel}`}
+        title={`${cell.seatNumber} • ${cell.categoryLabel} (${currency} ${Number(cell.unitPrice || 0).toLocaleString()}) — ${statusLabel}`}
         aria-label={`Seat ${cell.seatNumber}, ${cell.categoryLabel}, ${statusLabel}`}
-        className={`group relative min-w-[44px] min-h-[44px] w-[44px] h-[44px] sm:w-[48px] sm:h-[46px] rounded-t-xl rounded-b-lg transition-all duration-150 flex flex-col items-center justify-center select-none overflow-hidden shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF6A00] ${cushionClass} ${
-          isClickable ? 'cursor-pointer active:scale-95' : 'cursor-not-allowed'
+        className={`group relative min-w-[44px] min-h-[44px] w-[44px] h-[44px] sm:w-[48px] sm:h-[46px] rounded-t-xl rounded-b-lg transition-colors duration-150 flex flex-col items-center justify-center select-none overflow-hidden shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF6A00] ${cushionClass} ${
+          isClickable ? 'cursor-pointer' : 'cursor-not-allowed'
         } ${isAdminFocused ? 'ring-2 ring-sky-300' : ''}`}
         style={{
           boxShadow:
@@ -211,7 +211,7 @@ export const BusSeatMap: React.FC<BusSeatMapProps> = ({
       </div>
 
       {/* Cardless, Borderless Interactive Bus Seating Arrangement Viewport */}
-      <div className="w-full min-w-0 overflow-x-auto overflow-y-auto max-h-[68dvh] sm:max-h-[720px] overscroll-x-contain touch-pan-x touch-pan-y pt-1 pb-2">
+      <div className="w-full min-w-0 overflow-x-auto overscroll-x-contain touch-pan-x pt-1 pb-2">
         <div className="mx-auto w-fit pt-4 pb-2 px-3 sm:px-5">
             {/* Coach Outer Wrapper (holds protruding side mirrors & exterior wheel arches) */}
             <div className="relative mx-auto w-fit">

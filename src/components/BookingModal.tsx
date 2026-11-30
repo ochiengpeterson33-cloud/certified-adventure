@@ -208,7 +208,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         mineSeats.push(seatKey);
         if (row.expires_at) {
           const ms = new Date(row.expires_at).getTime();
-          if (ms < minExpiryMs) {
+          if (Number.isFinite(ms) && ms < minExpiryMs) {
             minExpiryMs = ms;
             minExpiryIso = row.expires_at;
           }
@@ -424,8 +424,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   const mySelectedSeats = useMemo(() => {
     const seats: string[] = [];
-    for (const [seatNum, info] of Object.entries(activeBusSeatStates) as Array<[string, LiveSeatStatusEntry]>) {
-      if (info.state === 'SELECTED' || (info.state === 'HELD' && info.is_mine)) {
+    for (const [seatNum, info] of Object.entries(activeBusSeatStates || {}) as Array<[string, LiveSeatStatusEntry]>) {
+      if (info && (info.state === 'SELECTED' || (info.state === 'HELD' && info.is_mine))) {
         seats.push(seatNum);
       }
     }
@@ -564,6 +564,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           message: res?.error || 'This seat is no longer available. Map updated.',
         });
       }
+    } catch (err: any) {
+      setSeatNotice({
+        type: 'error',
+        message: err?.message || 'Unable to lock this seat right now. Please try again.',
+      });
     } finally {
       setSeatActionLoading(false);
     }
@@ -573,8 +578,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     if (!activeBus || mySelectedSeats.length === 0) return;
     setSeatActionLoading(true);
     setSeatNotice(null);
-    await releaseSeats(activeBus.event_bus_id, mySelectedSeats);
-    setSeatActionLoading(false);
+    try {
+      await releaseSeats(activeBus.event_bus_id, mySelectedSeats);
+    } finally {
+      setSeatActionLoading(false);
+    }
   };
 
   const handleSwitchBus = async (newBusId: string) => {
@@ -1112,14 +1120,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-50 h-[100dvh] w-full overflow-y-auto overflow-x-hidden overscroll-contain bg-[#F7F6F3]/[0.98] dark:bg-[#070B10]/[0.98] backdrop-blur-2xl text-slate-900 dark:text-[#F4E8D2]"
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-[100] h-[100dvh] w-full overflow-y-auto overflow-x-hidden overscroll-contain bg-[#F7F6F3] dark:bg-[#070B10] text-slate-900 dark:text-[#F4E8D2]"
         >
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 12 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          <div
             className="relative w-full max-w-6xl mx-auto min-h-[100dvh] flex flex-col px-[clamp(14px,3.5vw,40px)]"
             style={{
               paddingTop: 'calc(env(safe-area-inset-top) + 18px)',
@@ -2075,7 +2079,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 )}
               </>
             )}
-          </motion.div>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>

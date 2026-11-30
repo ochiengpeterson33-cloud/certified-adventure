@@ -120,8 +120,9 @@ export function useEventBusBooking(eventId: string | null, enabled: boolean) {
     const now = Date.now();
     for (const r of rows || []) {
       if (!r?.event_bus_id || !r?.seat_number) continue;
-      if (r.state === 'HELD' && r.expires_at && new Date(r.expires_at).getTime() <= now) {
-        continue;
+      if (r.state === 'HELD' && r.expires_at) {
+        const expMs = new Date(r.expires_at).getTime();
+        if (Number.isFinite(expMs) && expMs <= now) continue;
       }
       if (!map[r.event_bus_id]) map[r.event_bus_id] = {};
       const seatKey = String(r.seat_number).toUpperCase();
@@ -150,7 +151,7 @@ export function useEventBusBooking(eventId: string | null, enabled: boolean) {
           `/api/event-booking/context?eventId=${encodeURIComponent(eventId)}&holdToken=${encodeURIComponent(holdToken)}`,
           { headers, cache: 'no-store' }
         );
-        const json = await res.json();
+        const json = await res.json().catch(() => null);
         if (!res.ok) {
           if (json?.code === 'PGRST202' || json?.code === '42P01' || String(json?.error || '').includes('get_event_booking_context')) {
             setMigrationMissing(true);
@@ -318,9 +319,9 @@ export function useEventBusBooking(eventId: string | null, enabled: boolean) {
             replace,
           }),
         });
-        const result = await res.json();
+        const result = await res.json().catch(() => null);
         await fetchContext();
-        return result;
+        return result || { ok: false, error: 'Unable to hold seats right now. Please try again.' };
       }
 
       const { data, error: rpcErr } = await supabase.rpc('hold_event_seats', {
@@ -352,9 +353,9 @@ export function useEventBusBooking(eventId: string | null, enabled: boolean) {
               seatNumbers: seatNumbers || null,
             }),
           });
-          const json = await res.json();
+          const json = await res.json().catch(() => null);
           await fetchContext();
-          return json;
+          return json || { ok: false };
         }
         const { data } = await supabase.rpc('release_event_seats', {
           p_event_bus_id: eventBusId,

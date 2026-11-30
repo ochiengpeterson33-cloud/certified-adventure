@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Footer } from '../components/Footer';
 import { PageSectionsRenderer } from '../components/cms/PageSectionsRenderer';
 import {
@@ -182,14 +183,19 @@ export function DynamicPage() {
       />
 
       {hasOpenedBooking && (
-        <Suspense fallback={null}>
-          <BookingModal
-            isOpen={isBookingOpen}
-            onClose={() => setIsBookingOpen(false)}
-            destination={bookingDestination}
-            packageTitle={bookingPackageTitle}
-          />
-        </Suspense>
+        <ErrorBoundary
+          fallbackTitle="Booking Screen Interrupted"
+          onReset={() => setIsBookingOpen(false)}
+        >
+          <Suspense fallback={null}>
+            <BookingModal
+              isOpen={isBookingOpen}
+              onClose={() => setIsBookingOpen(false)}
+              destination={bookingDestination}
+              packageTitle={bookingPackageTitle}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
     </div>
   );
