@@ -91,8 +91,8 @@ export const Profile: React.FC = () => {
     setSaveError(null);
 
     try {
-      // 1. Update profiles table
-      const { error: profileError } = await supabase
+      // 1. Update profiles table (with base-column fallback if phone column is absent)
+      let { error: profileError } = await supabase
         .from('profiles')
         .upsert({
           id: user.id,
@@ -101,6 +101,21 @@ export const Profile: React.FC = () => {
           phone: phone.trim(),
           updated_at: new Date().toISOString(),
         });
+
+      if (
+        profileError &&
+        (profileError.code === 'PGRST204' ||
+          profileError.code === '42703' ||
+          /column/i.test(profileError.message || ''))
+      ) {
+        const retry = await supabase.from('profiles').upsert({
+          id: user.id,
+          first_name: firstName.trim(),
+          last_name: lastName.trim(),
+          updated_at: new Date().toISOString(),
+        });
+        profileError = retry.error;
+      }
 
       if (profileError) throw profileError;
 

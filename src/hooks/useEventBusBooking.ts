@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
+import { getVerifiedAuthHeader } from '../lib/bookingUser';
 import { getOrCreateBusHoldToken, md5Hex } from '../lib/holdToken';
 import type { BusLayoutConfig, SeatVisualState } from '../lib/busLayout';
 
@@ -121,12 +122,9 @@ async function getBearerHeaders(): Promise<Record<string, string>> {
     'Content-Type': 'application/json',
     Accept: 'application/json',
   };
-  try {
-    const { data } = await supabase.auth.getSession();
-    const token = data?.session?.access_token;
-    if (token) headers.Authorization = `Bearer ${token}`;
-  } catch {
-    // ignore
+  const authHeader = await getVerifiedAuthHeader();
+  if (authHeader.Authorization) {
+    headers.Authorization = authHeader.Authorization;
   }
   return headers;
 }

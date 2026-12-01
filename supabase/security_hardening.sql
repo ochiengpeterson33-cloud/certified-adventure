@@ -141,7 +141,11 @@ CREATE POLICY "Public can create bookings"
     char_length(trim(COALESCE(first_name, ''))) > 0 AND
     char_length(trim(COALESCE(email, ''))) > 3 AND
     char_length(trim(COALESCE(phone, ''))) >= 6 AND
-    COALESCE(guests, 1) BETWEEN 1 AND 200
+    COALESCE(guests, 1) BETWEEN 1 AND 200 AND
+    (
+      (auth.uid() IS NULL AND user_id IS NULL) OR
+      (auth.uid() IS NOT NULL AND (user_id IS NULL OR user_id = auth.uid()))
+    )
   );
 
 DROP POLICY IF EXISTS "Public insert" ON public.contact_messages;

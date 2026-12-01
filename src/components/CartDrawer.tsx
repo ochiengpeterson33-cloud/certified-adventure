@@ -21,6 +21,7 @@ import confetti from 'canvas-confetti';
 import { useCart, PlacedOrder } from '../contexts/CartContext';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
+import { resolveVerifiedBookingUser } from '../lib/bookingUser';
 
 export const CartDrawer: React.FC = () => {
   const { 
@@ -118,13 +119,23 @@ export const CartDrawer: React.FC = () => {
         .map((i) => `${i.quantity}x ${i.name} (Size: ${i.size || 'STD'}) - KES ${(i.priceNumber * i.quantity).toLocaleString()}`)
         .join('; ');
 
-      // Save order into Supabase database
+      // Save order into Supabase database using verified UUID or null for guest checkout
       try {
         const names = fullName.trim().split(' ');
         const firstName = names[0] || 'Guest';
         const lastName = names.slice(1).join(' ') || 'Customer';
+        const verifiedAuth = await resolveVerifiedBookingUser({
+          expectedUserId: user?.id || null,
+          profileHints: {
+            fullName: fullName.trim(),
+            firstName,
+            lastName,
+            email: email.trim(),
+            phone: phone.trim(),
+          },
+        });
 
-        await supabase.from('bookings').insert({
+        const { error: insertErr } = await supabase.from('bookings').insert({
           first_name: firstName,
           last_name: lastName,
           email: email.trim() || 'store@certifiedadventures.com',
@@ -134,8 +145,11 @@ export const CartDrawer: React.FC = () => {
           total_amount: grandTotal,
           status: 'confirmed',
           notes: `MERCHANDISE ORDER [${orderId}]\nItems:\n${itemsSummary}\nDelivery: ${address}, ${city} [${isExpressShipping ? 'Priority Express (+KES 350)' : 'Standard Delivery (FREE)'}]\nPayment: PAY ON DELIVERY (Cash or M-Pesa to courier upon receipt)${notes ? `\nNotes: ${notes}` : ''}`,
-          user_id: user?.id || null,
+          user_id: verifiedAuth.userId,
         });
+        if (insertErr) {
+          console.warn('Order database insert note:', insertErr);
+        }
       } catch (dbErr) {
         console.warn('Order database insert note:', dbErr);
       }

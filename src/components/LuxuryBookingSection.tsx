@@ -3,6 +3,7 @@ import { Calendar, Users, MapPin, DollarSign, Compass, CheckCircle2, Sparkles, S
 import { motion } from 'motion/react';
 import confetti from 'canvas-confetti';
 import { supabase } from '../lib/supabase';
+import { resolveVerifiedBookingUser } from '../lib/bookingUser';
 
 interface LuxuryBookingSectionProps {
   initialDestination?: string;
@@ -35,8 +36,18 @@ export const LuxuryBookingSection: React.FC<LuxuryBookingSectionProps> = ({
       const names = fullName.trim().split(' ');
       const firstName = names[0];
       const lastName = names.length > 1 ? names.slice(1).join(' ') : '';
+      const verifiedAuth = await resolveVerifiedBookingUser({
+        profileHints: {
+          fullName: fullName.trim(),
+          firstName,
+          lastName,
+          email: email.trim(),
+          phone: phone.trim(),
+        },
+      });
 
       const { error } = await supabase.from('bookings').insert({
+        user_id: verifiedAuth.userId,
         first_name: firstName || 'Unknown',
         last_name: lastName || 'Unknown',
         email,

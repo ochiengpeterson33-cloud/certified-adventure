@@ -155,6 +155,44 @@ function extractRpcErrorMessage(parsed, fnName, status) {
   return `RPC ${fnName} failed (${status})`;
 }
 
+async function validateCallerBearerToken(rawAuthHeader) {
+  if (typeof rawAuthHeader !== 'string' || !rawAuthHeader.startsWith('Bearer ') || rawAuthHeader.length >= 4096) {
+    return { supplied: false, valid: true, authHeader: null, user: null };
+  }
+  const token = rawAuthHeader.slice(7).trim();
+  if (!token || token === SUPABASE_ANON_KEY) {
+    return { supplied: false, valid: true, authHeader: null, user: null };
+  }
+  if (!PROXY_CONFIGURED) {
+    return { supplied: true, valid: true, authHeader: rawAuthHeader, user: null };
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      method: 'GET',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      return { supplied: true, valid: false, authHeader: null, user: null };
+    }
+    const user = await res.json().catch(() => null);
+    if (!user?.id) {
+      return { supplied: true, valid: false, authHeader: null, user: null };
+    }
+    return { supplied: true, valid: true, authHeader: `Bearer ${token}`, user };
+  } catch {
+    return { supplied: true, valid: true, authHeader: rawAuthHeader, user: null };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function supabaseRpc(fnName, args = {}, authHeader = null, useServiceRole = false) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
@@ -523,6 +561,15 @@ app.post('/api/event-booking/checkout/init', async (req, res) => {
   }
 
   try {
+    const callerAuth = await validateCallerBearerToken(req.headers.authorization || null);
+    if (callerAuth.supplied && !callerAuth.valid) {
+      return res.status(401).json({
+        ok: false,
+        auth_expired: true,
+        error: 'Your previous session expired. Please sign in again to complete your booking.',
+      });
+    }
+
     const prepared = await supabaseRpc(
       'prepare_event_booking_checkout',
       {
@@ -540,7 +587,7 @@ app.post('/api/event-booking/checkout/init', async (req, res) => {
         p_payment_reference: paymentReference,
         p_idempotency_key: idempotencyKey,
       },
-      req.headers.authorization || null
+      callerAuth.authHeader
     );
 
     if (!prepared?.ok) {
@@ -1229,6 +1276,15 @@ app.post('/api/trip-booking/seats/confirm', async (req, res) => {
 
   if (PROXY_CONFIGURED) {
     try {
+      const callerAuth = await validateCallerBearerToken(req.headers.authorization || null);
+      if (callerAuth.supplied && !callerAuth.valid) {
+        return res.status(401).json({
+          ok: false,
+          auth_expired: true,
+          error: 'Your previous session expired. Please sign in again to complete your booking.',
+        });
+      }
+
       const rpcRes = await supabaseRpc(
         'confirm_trip_seats',
         {
@@ -1237,7 +1293,7 @@ app.post('/api/trip-booking/seats/confirm', async (req, res) => {
           p_seat_numbers: seatNumbers,
           p_hold_token: holdToken,
         },
-        req.headers.authorization || null
+        callerAuth.authHeader
       );
       if (!rpcRes?.ok) {
         return res.status(rpcRes?.conflict ? 409 : 400).json(rpcRes);

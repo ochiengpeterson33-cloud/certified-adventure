@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { ensureProfileForAuthenticatedUser } from '../lib/bookingUser';
 import { CaptchaField, isCaptchaConfigured } from '../components/CaptchaField';
 import { AuthSpotlightShell } from '../components/AuthSpotlightShell';
 import { GoogleAuthButton } from '../components/GoogleAuthButton';
@@ -113,18 +114,15 @@ export const Register: React.FC = () => {
         return;
       }
 
-      if (data.user) {
+      if (data.user && data.session) {
         try {
-          await supabase.from('profiles').upsert(
-            {
-              id: data.user.id,
-              first_name: cleanFirst,
-              last_name: cleanLast,
-              phone: phone.trim(),
-              role: 'Viewer',
-            },
-            { onConflict: 'id', ignoreDuplicates: true }
-          );
+          await ensureProfileForAuthenticatedUser(data.user, {
+            firstName: cleanFirst,
+            lastName: cleanLast,
+            fullName,
+            email: email.trim().toLowerCase(),
+            phone: phone.trim(),
+          });
         } catch (profileErr) {
           console.warn('Profile sync fallback caught:', profileErr);
         }

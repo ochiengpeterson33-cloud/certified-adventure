@@ -1023,6 +1023,17 @@ BEGIN
   v_last_name := NULLIF(trim(substring(v_full_name FROM length(v_first_name) + 1)), '');
   v_booking_ref := 'CA-' || upper(substring(replace(gen_random_uuid()::text, '-', ''), 1, 8));
 
+  -- Guarantee bookings.user_id satisfies bookings_user_id_fkey (profiles(id)) without violating FK
+  IF v_user_id IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM auth.users WHERE id = v_user_id) THEN
+      INSERT INTO public.profiles (id, first_name, last_name, role)
+      VALUES (v_user_id, v_first_name, COALESCE(v_last_name, ''), 'Viewer')
+      ON CONFLICT (id) DO NOTHING;
+    ELSE
+      v_user_id := NULL;
+    END IF;
+  END IF;
+
   INSERT INTO public.bookings (
     user_id,
     event_id,
@@ -2015,4 +2026,108 @@ EXCEPTION
   WHEN duplicate_object THEN NULL;
   WHEN undefined_object THEN NULL;
 END $$;
+
+-- ============================================================================
+-- PROFILES & BOOKINGS FK CONSISTENCY SAFEGUARD (bookings_user_id_fkey)
+-- Ensures profiles schema matches client sync fields, backfills missing
+-- profile rows for existing auth.users, and enforces safe FK integrity.
+-- ============================================================================
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS full_name TEXT,
+  ADD COLUMN IF NOT EXISTS email TEXT,
+  ADD COLUMN IF NOT EXISTS phone TEXT;
+
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  INSERT INTO public.profiles (
+    id,
+    first_name,
+    last_name,
+    full_name,
+    email,
+    phone,
+    role
+  )
+  VALUES (
+    new.id,
+    NULLIF(trim(COALESCE(new.raw_user_meta_data->>'first_name', '')), ''),
+    NULLIF(trim(COALESCE(new.raw_user_meta_data->>'last_name', '')), ''),
+    NULLIF(trim(COALESCE(new.raw_user_meta_data->>'full_name', '')), ''),
+    NULLIF(trim(COALESCE(new.email, '')), ''),
+    NULLIF(trim(COALESCE(new.raw_user_meta_data->>'phone', '')), ''),
+    'Viewer'
+  )
+  ON CONFLICT (id) DO NOTHING;
+  RETURN new;
+END;
+$$;
+
+-- Non-destructively backfill any existing authenticated users who lack a public.profiles row
+INSERT INTO public.profiles (id, first_name, last_name, full_name, email, phone, role)
+SELECT
+  u.id,
+  NULLIF(trim(COALESCE(u.raw_user_meta_data->>'first_name', '')), ''),
+  NULLIF(trim(COALESCE(u.raw_user_meta_data->>'last_name', '')), ''),
+  NULLIF(trim(COALESCE(u.raw_user_meta_data->>'full_name', '')), ''),
+  NULLIF(trim(COALESCE(u.email, '')), ''),
+  NULLIF(trim(COALESCE(u.raw_user_meta_data->>'phone', '')), ''),
+  'Viewer'
+FROM auth.users u
+LEFT JOIN public.profiles p ON p.id = u.id
+WHERE p.id IS NULL
+ON CONFLICT (id) DO NOTHING;
+
+-- Authenticated helper RPC to guarantee caller has a public.profiles row before booking
+CREATE OR REPLACE FUNCTION public.ensure_booking_profile(
+  p_first_name TEXT DEFAULT NULL,
+  p_last_name TEXT DEFAULT NULL,
+  p_phone TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_auth_email TEXT;
+  v_meta JSONB;
+  v_first TEXT;
+  v_last TEXT;
+  v_full TEXT;
+  v_phone TEXT;
+BEGIN
+  IF v_uid IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Not authenticated.');
+  END IF;
+
+  SELECT u.email, COALESCE(u.raw_user_meta_data, '{}'::jsonb)
+  INTO v_auth_email, v_meta
+  FROM auth.users u
+  WHERE u.id = v_uid;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Auth user not found.');
+  END IF;
+
+  v_first := NULLIF(trim(COALESCE(p_first_name, v_meta->>'first_name', '')), '');
+  v_last := NULLIF(trim(COALESCE(p_last_name, v_meta->>'last_name', '')), '');
+  v_full := NULLIF(trim(COALESCE(v_meta->>'full_name', concat_ws(' ', v_first, v_last))), '');
+  v_phone := NULLIF(trim(COALESCE(p_phone, v_meta->>'phone', '')), '');
+
+  INSERT INTO public.profiles (id, first_name, last_name, full_name, email, phone, role)
+  VALUES (v_uid, v_first, v_last, v_full, v_auth_email, v_phone, 'Viewer')
+  ON CONFLICT (id) DO NOTHING;
+
+  RETURN jsonb_build_object('ok', true, 'profile_id', v_uid);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.ensure_booking_profile(TEXT, TEXT, TEXT) TO authenticated;
+
 

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { ensureProfileForAuthenticatedUser } from '../lib/bookingUser';
 import { Session, User } from '@supabase/supabase-js';
 
 export interface Profile {
@@ -31,30 +32,60 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchProfile(session.user);
-      } else {
-        setLoading(false);
+    let active = true;
+
+    const bootstrapSession = async () => {
+      try {
+        const { data: { session: cachedSession } } = await supabase.auth.getSession();
+        if (!active) return;
+
+        if (!cachedSession?.user) {
+          setSession(null);
+          setUser(null);
+          setLoading(false);
+          return;
+        }
+
+        // Verify cached session against auth server so stale/revoked tokens are cleared
+        const { data: { user: verifiedUser }, error: verifyError } = await supabase.auth.getUser();
+        if (!active) return;
+
+        if (verifyError || !verifiedUser) {
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+          if (!active) return;
+          setSession(null);
+          setUser(null);
+          setProfile(null);
+          setLoading(false);
+          return;
+        }
+
+        setSession(cachedSession);
+        setUser(verifiedUser);
+        await fetchProfile(verifiedUser);
+      } catch {
+        if (active) setLoading(false);
       }
-    });
+    };
+
+    void bootstrapSession();
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchProfile(session.user);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      setUser(nextSession?.user ?? null);
+      if (nextSession?.user) {
+        void fetchProfile(nextSession.user);
       } else {
         setProfile(null);
         setLoading(false);
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const fetchProfile = async (authUser: User) => {
@@ -70,32 +101,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else if (data) {
         setProfile(data);
       } else {
-        // First-time OAuth / social login fallback profile creation (never overwrites existing role)
-        const meta = (authUser.user_metadata || {}) as Record<string, any>;
-        const rawName = String(meta.full_name || meta.name || '').trim();
-        const parts = rawName ? rawName.split(/\s+/) : [];
-        const firstName = String(meta.first_name || meta.given_name || parts[0] || '');
-        const lastName = String(meta.last_name || meta.family_name || parts.slice(1).join(' ') || '');
-
-        const { data: created } = await supabase
-          .from('profiles')
-          .upsert(
-            {
-              id: authUser.id,
-              first_name: firstName,
-              last_name: lastName,
-              full_name: rawName || null,
-              email: authUser.email || null,
-              avatar_url: meta.avatar_url || meta.picture || null,
-              role: 'Viewer',
-            },
-            { onConflict: 'id', ignoreDuplicates: true }
-          )
-          .select('*')
-          .maybeSingle();
-
-        if (created) {
-          setProfile(created);
+        const ensured = await ensureProfileForAuthenticatedUser(authUser);
+        if (ensured.deletedAuthUser) {
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+          setSession(null);
+          setUser(null);
+          setProfile(null);
+          return;
+        }
+        if (ensured.ok) {
+          const { data: created } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', authUser.id)
+            .maybeSingle();
+          if (created) {
+            setProfile(created);
+          }
         }
       }
     } finally {

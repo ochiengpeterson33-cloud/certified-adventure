@@ -20,6 +20,11 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import confetti from 'canvas-confetti';
 import { supabase } from '../lib/supabase';
+import {
+  resolveVerifiedBookingUser,
+  getVerifiedAuthHeader,
+  ensureProfileForAuthenticatedUser,
+} from '../lib/bookingUser';
 import { useEvents } from '../hooks/useSupabaseData';
 import { useAuth } from '../contexts/AuthContext';
 import {
@@ -364,10 +369,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     setTripSeatActionLoading(true);
     setSeatNotice(null);
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const authHeader = sessionData?.session?.access_token
-        ? { Authorization: `Bearer ${sessionData.session.access_token}` }
-        : {};
+      const authHeader = await getVerifiedAuthHeader();
 
       const res = await fetch('/api/trip-booking/seats/hold', {
         method: 'POST',
@@ -747,9 +749,23 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     const idempotencyKey = `ca_${holdToken}_${activeBus.event_bus_id}_${mySelectedSeats.join('-')}`;
 
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const authHeader = sessionData?.session?.access_token
-        ? { Authorization: `Bearer ${sessionData.session.access_token}` }
+      const authResolution = await resolveVerifiedBookingUser({
+        expectedUserId: user?.id || null,
+        profileHints: {
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+        },
+      });
+
+      if (authResolution.isStaleSession || (user?.id && authResolution.status !== 'authenticated')) {
+        setAuthError('Your previous session expired. Please sign in or create an account to complete your booking.');
+        setFlowStep('auth');
+        return;
+      }
+
+      const authHeader = authResolution.accessToken
+        ? { Authorization: `Bearer ${authResolution.accessToken}` }
         : {};
 
       const initRes = await fetch('/api/event-booking/checkout/init', {
@@ -775,6 +791,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         }),
       });
       const initJson = await initRes.json().catch(() => null);
+      if (initRes.status === 401 || initJson?.auth_expired) {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        setAuthError(
+          toErrorMessage(initJson, 'Your previous session expired. Please sign in again to complete your booking.')
+        );
+        setFlowStep('auth');
+        return;
+      }
       if (!initRes.ok || !initJson?.ok) {
         console.error('[BookingModal] Checkout init failed:', { status: initRes.status, initJson });
         setSeatNotice({
@@ -838,7 +862,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   // Atomic Case 2 booking helper (shared by direct click, details submit, and inline account creation)
   const executeTripBooking = async (overrideCustomer?: {
-    userId?: string | null;
+    allowGuest?: boolean;
     name: string;
     email: string;
     phone: string;
@@ -855,7 +879,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     const effectiveName = (overrideCustomer?.name ?? fullName).trim();
     const effectiveEmail = (overrideCustomer?.email ?? email).trim();
     const effectivePhone = (overrideCustomer?.phone ?? phone).trim();
-    const effectiveUserId = overrideCustomer?.userId !== undefined ? overrideCustomer.userId : user?.id || null;
 
     setIsSubmitting(true);
     setErrorMsg('');
@@ -864,9 +887,36 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     let rollbackToken: string | null = null;
     let usedDirectRpcConfirm = false;
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const authHeader = sessionData?.session?.access_token
-        ? { Authorization: `Bearer ${sessionData.session.access_token}` }
+      // Validate live authenticated user via supabase.auth.getUser() and ensure matching profiles row exists
+      const authResolution = await resolveVerifiedBookingUser({
+        expectedUserId: overrideCustomer?.allowGuest ? null : user?.id || null,
+        profileHints: {
+          fullName: effectiveName,
+          email: effectiveEmail,
+          phone: effectivePhone,
+        },
+      });
+
+      if (!overrideCustomer?.allowGuest) {
+        if (authResolution.isStaleSession || authResolution.status === 'profile_missing') {
+          setAuthError(
+            authResolution.isStaleSession
+              ? 'Your previous session expired. Please sign in or create an account to complete your booking.'
+              : 'We could not verify your customer profile yet. Please sign in again to complete your booking.'
+          );
+          setFlowStep('auth');
+          return false;
+        }
+        if (authResolution.status !== 'authenticated' || !authResolution.userId) {
+          setAuthError('Please sign in or create an account to complete your booking.');
+          setFlowStep('auth');
+          return false;
+        }
+      }
+
+      const effectiveUserId = authResolution.status === 'authenticated' ? authResolution.userId : null;
+      const authHeader = authResolution.accessToken
+        ? { Authorization: `Bearer ${authResolution.accessToken}` }
         : {};
 
       const confirmRes = await fetch('/api/trip-booking/seats/confirm', {
@@ -882,6 +932,15 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       const ct = confirmRes.headers.get('content-type') || '';
       let confirmOk = confirmRes.ok;
       let confirmJson = ct.includes('application/json') ? await confirmRes.json().catch(() => null) : null;
+
+      if (confirmRes.status === 401 || confirmJson?.auth_expired) {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        setAuthError(
+          toErrorMessage(confirmJson, 'Your previous session expired. Please sign in again to complete your booking.')
+        );
+        setFlowStep('auth');
+        return false;
+      }
 
       if (confirmRes.status === 404 || confirmRes.status === 503 || !ct.includes('application/json')) {
         usedDirectRpcConfirm = true;
@@ -1003,8 +1062,16 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     setErrorMsg('');
     setAuthError(null);
 
-    // If user is not signed in yet, show Create Account / Sign In step while keeping seats held
-    if (!user) {
+    // Validate live auth session against supabase.auth.getUser() before proceeding
+    const authResolution = await resolveVerifiedBookingUser({
+      expectedUserId: user?.id || null,
+      profileHints: { fullName, email, phone },
+    });
+
+    if (authResolution.status !== 'authenticated' || !authResolution.userId) {
+      if (authResolution.isStaleSession) {
+        setAuthError('Your previous session expired. Please sign in or create an account to complete your booking.');
+      }
       setFlowStep('auth');
       return;
     }
@@ -1081,26 +1148,17 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           return;
         }
 
-        if (data.user) {
-          try {
-            await supabase.from('profiles').upsert(
-              {
-                id: data.user.id,
-                first_name: cleanFirst,
-                last_name: cleanLast,
-                full_name: combinedName,
-                email: cleanEmail,
-                phone: cleanPhone,
-                role: 'Viewer',
-              },
-              { onConflict: 'id', ignoreDuplicates: true }
-            );
-          } catch {
-            // ignore profile trigger race
-          }
-        }
-
-        if (!data.session) {
+        const hasActiveSession = Boolean(data.session && data.user);
+        if (hasActiveSession && data.user) {
+          await ensureProfileForAuthenticatedUser(data.user, {
+            firstName: cleanFirst,
+            lastName: cleanLast,
+            fullName: combinedName,
+            email: cleanEmail,
+            phone: cleanPhone,
+          });
+        } else {
+          // Email verification pending -> caller is anon until confirmed; proceed as valid guest booking (user_id: null)
           setNeedsEmailVerificationNotice(true);
         }
 
@@ -1112,7 +1170,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           setFlowStep('checkout');
         } else {
           await executeTripBooking({
-            userId: data.user?.id || null,
+            allowGuest: !hasActiveSession,
             name: combinedName,
             email: cleanEmail,
             phone: cleanPhone,
@@ -1143,9 +1201,12 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         const signedUser = data.user;
         let fetchedProfile: any = null;
         if (signedUser?.id) {
+          await ensureProfileForAuthenticatedUser(signedUser, {
+            email: signedUser.email || cleanEmail,
+          });
           const { data: prof } = await supabase
             .from('profiles')
-            .select('full_name, first_name, last_name, phone, email')
+            .select('*')
             .eq('id', signedUser.id)
             .maybeSingle();
           fetchedProfile = prof;
@@ -1155,6 +1216,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           fetchedProfile?.full_name ||
           `${fetchedProfile?.first_name || ''} ${fetchedProfile?.last_name || ''}`.trim() ||
           signedUser?.user_metadata?.full_name ||
+          `${signedUser?.user_metadata?.first_name || ''} ${signedUser?.user_metadata?.last_name || ''}`.trim() ||
           cleanEmail.split('@')[0];
         const resolvedEmail = signedUser?.email || cleanEmail;
         const resolvedPhone = fetchedProfile?.phone || signedUser?.user_metadata?.phone || '';
@@ -1167,7 +1229,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           setFlowStep('checkout');
         } else if (resolvedPhone.trim().length >= 6) {
           await executeTripBooking({
-            userId: signedUser?.id || null,
             name: resolvedName,
             email: resolvedEmail,
             phone: resolvedPhone,
