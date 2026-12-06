@@ -205,11 +205,6 @@ export const OurExperiences: React.FC<OurExperiencesProps> = ({
                       </div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15 pointer-events-none" />
-
-                    {/* Icon Glass Medallion */}
-                    <div className="absolute top-2 right-2 sm:top-3 sm:right-3 w-8 h-8 sm:w-11 sm:h-11 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center text-white border border-white/20 group-hover:bg-[#E67A3A] group-hover:border-[#E67A3A] transition-colors duration-300">
-                      <exp.icon className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
-                    </div>
                   </div>
                 </div>
 

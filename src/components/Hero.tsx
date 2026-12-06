@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ChevronRight, ChevronLeft } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useHeroSlides, useHeroVideos } from '../hooks/useSupabaseData';
 
@@ -56,37 +56,8 @@ export const Hero: React.FC<HeroProps> = ({
     }
   };
 
-  const handlePrevSlide = () => {
-    if (slides.length <= 1) return;
-    selectSlide((currentSlideIndex - 1 + slides.length) % slides.length);
-  };
-
-  const handleNextSlide = () => {
-    if (slides.length <= 1) return;
-    selectSlide((currentSlideIndex + 1) % slides.length);
-  };
-
   return (
     <section id="home" className="relative z-10 min-h-[75svh] md:min-h-screen h-auto md:h-screen w-full flex flex-col justify-end overflow-hidden bg-transparent pt-28 pb-20 sm:pt-32 sm:pb-24 md:pt-36 md:pb-24">
-      {/* Slider Controls */}
-      {!activeVideo && slides.length > 1 && (
-        <div className="absolute z-30 left-2 right-2 sm:left-6 sm:right-6 md:left-10 md:right-10 top-1/2 -translate-y-1/2 flex justify-between pointer-events-none">
-          <button 
-            onClick={handlePrevSlide}
-            className="pointer-events-auto w-9 h-9 sm:w-11 sm:h-11 md:w-12 md:h-12 rounded-full glass-panel flex items-center justify-center text-white hover:bg-[#FF6A00] transition-colors hover:scale-110 active:scale-95"
-            aria-label="Previous slide"
-          >
-            <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
-          </button>
-          <button 
-            onClick={handleNextSlide}
-            className="pointer-events-auto w-9 h-9 sm:w-11 sm:h-11 md:w-12 md:h-12 rounded-full glass-panel flex items-center justify-center text-white hover:bg-[#FF6A00] transition-colors hover:scale-110 active:scale-95"
-            aria-label="Next slide"
-          >
-            <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
-          </button>
-        </div>
-      )}
 
       {/* Hero Content */}
       <div className="relative z-20 max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 w-full mt-auto">
