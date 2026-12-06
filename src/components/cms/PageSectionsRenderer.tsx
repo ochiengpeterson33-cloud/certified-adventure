@@ -24,6 +24,13 @@ export interface PageSectionsRendererProps {
   sections: BuilderSection[];
   globalSettings?: GlobalSiteSettings;
   onOpenBookingModal: (destination?: string, packageTitle?: string) => void;
+  onOpenExperienceBooking?: (experience: {
+    id?: string;
+    title?: string;
+    location?: string;
+    imageUrl?: string;
+    videoUrl?: string;
+  }) => void;
   onNavigateSection: (sectionId: string) => void;
   editor?: React.ComponentProps<typeof EditorSectionChrome>['editor'];
 }
@@ -32,6 +39,7 @@ export const PageSectionsRenderer: React.FC<PageSectionsRendererProps> = ({
   sections,
   globalSettings,
   onOpenBookingModal,
+  onOpenExperienceBooking,
   onNavigateSection,
   editor,
 }) => {
@@ -45,7 +53,7 @@ export const PageSectionsRenderer: React.FC<PageSectionsRendererProps> = ({
       case 'voting':
         return <FeatureBar />;
       case 'experiences':
-        return <OurExperiences onOpenBookingModal={onOpenBookingModal} />;
+        return <OurExperiences onOpenExperienceBooking={onOpenExperienceBooking} />;
       case 'packages':
         return <AdventuresSection onOpenBookingModal={() => onOpenBookingModal()} />;
       case 'about':

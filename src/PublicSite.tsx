@@ -29,6 +29,11 @@ const ExperienceModal = lazy(() =>
 const BookingModal = lazy(() =>
   import('./components/BookingModal').then((m) => ({ default: m.BookingModal }))
 );
+const ExperienceBookingModal = lazy(() =>
+  import('./components/ExperienceBookingModal').then((m) => ({
+    default: m.ExperienceBookingModal,
+  }))
+);
 const CustomTripBuilder = lazy(() =>
   import('./components/CustomTripBuilder').then((m) => ({ default: m.CustomTripBuilder }))
 );
@@ -78,15 +83,24 @@ export function PublicSite() {
 
   const [selectedExperience, setSelectedExperience] = useState<ExperienceItem | null>(null);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
+  const [isExperienceBookingOpen, setIsExperienceBookingOpen] = useState(false);
   const [isAiPlannerOpen, setIsAiPlannerOpen] = useState(false);
 
   const [hasOpenedExperience, setHasOpenedExperience] = useState(false);
   const [hasOpenedBooking, setHasOpenedBooking] = useState(false);
+  const [hasOpenedExperienceBooking, setHasOpenedExperienceBooking] = useState(false);
   const [hasOpenedAiPlanner, setHasOpenedAiPlanner] = useState(false);
 
   const [bookingDestination, setBookingDestination] = useState<string>('Maasai Mara');
   const [bookingPackageTitle, setBookingPackageTitle] = useState<string>('');
   const [bookingEventId, setBookingEventId] = useState<string | undefined>(undefined);
+  const [experienceBookingTarget, setExperienceBookingTarget] = useState<{
+    id?: string;
+    title?: string;
+    location?: string;
+    imageUrl?: string;
+    videoUrl?: string;
+  } | null>(null);
 
   const [, setFilterDestination] = useState<string>('');
   const [, setFilterType] = useState<string>('');
@@ -98,6 +112,10 @@ export function PublicSite() {
   useEffect(() => {
     if (isBookingModalOpen) setHasOpenedBooking(true);
   }, [isBookingModalOpen]);
+
+  useEffect(() => {
+    if (isExperienceBookingOpen) setHasOpenedExperienceBooking(true);
+  }, [isExperienceBookingOpen]);
 
   useEffect(() => {
     if (isAiPlannerOpen) setHasOpenedAiPlanner(true);
@@ -137,11 +155,27 @@ export function PublicSite() {
   const handleOpenBookingModal = (destination?: string, packageTitle?: string, eventId?: string) => {
     setSelectedExperience(null);
     setIsAiPlannerOpen(false);
+    setIsExperienceBookingOpen(false);
     setBookingDestination(destination || 'Maasai Mara');
     setBookingPackageTitle(packageTitle || '');
     setBookingEventId(eventId);
     setHasOpenedBooking(true);
     setIsBookingModalOpen(true);
+  };
+
+  const handleOpenExperienceBooking = (experience: {
+    id?: string;
+    title?: string;
+    location?: string;
+    imageUrl?: string;
+    videoUrl?: string;
+  }) => {
+    setSelectedExperience(null);
+    setIsAiPlannerOpen(false);
+    setIsBookingModalOpen(false);
+    setExperienceBookingTarget(experience);
+    setHasOpenedExperienceBooking(true);
+    setIsExperienceBookingOpen(true);
   };
 
   const handleNavigateSection = (sectionId: string) => {
@@ -247,7 +281,7 @@ export function PublicSite() {
         {/* Our Experiences Section */}
         {visSections.experiences && (
           <OurExperiences
-            onOpenBookingModal={handleOpenBookingModal}
+            onOpenExperienceBooking={handleOpenExperienceBooking}
             visibleCards={visibility.experience_cards}
           />
         )}
@@ -350,6 +384,21 @@ export function PublicSite() {
               destination={bookingDestination}
               packageTitle={bookingPackageTitle}
               eventId={bookingEventId}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+
+      {hasOpenedExperienceBooking && (
+        <ErrorBoundary
+          fallbackTitle="Experience Booking Interrupted"
+          onReset={() => setIsExperienceBookingOpen(false)}
+        >
+          <Suspense fallback={null}>
+            <ExperienceBookingModal
+              isOpen={isExperienceBookingOpen}
+              onClose={() => setIsExperienceBookingOpen(false)}
+              initialExperience={experienceBookingTarget}
             />
           </Suspense>
         </ErrorBoundary>

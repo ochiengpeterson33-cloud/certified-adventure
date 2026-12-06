@@ -38,6 +38,7 @@ import { EventTicketPass } from './EventTicketPass';
 import { CaptchaField, isCaptchaConfigured } from './CaptchaField';
 import {
   BUS_LAYOUT_PRESETS,
+  MAX_SEATS_PER_PERSON,
   generateBusGrid,
   type GeneratedSeatCell,
   type SeatVisualState,
@@ -357,6 +358,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         message: `Seat ${seatKey} is already booked or held by another traveler.`,
       });
       void fetchTripSeats(true);
+      return;
+    }
+
+    if (currentState === 'AVAILABLE' && localSelectedSeats.length >= MAX_SEATS_PER_PERSON) {
+      setSeatNotice({
+        type: 'info',
+        message: `Maximum ${MAX_SEATS_PER_PERSON} seats can be selected per person. Tap one of your selected seats to change it.`,
+      });
       return;
     }
 
@@ -681,10 +690,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     if (!activeBus || !cell.seatNumber || cell.isDisabled || seatActionLoading || eventSeatLockRef.current) return;
     if (currentState !== 'AVAILABLE' && currentState !== 'SELECTED') return;
 
+    const seatNum = cell.seatNumber.toUpperCase();
+    if (currentState === 'AVAILABLE' && mySelectedSeats.length >= MAX_SEATS_PER_PERSON) {
+      setSeatNotice({
+        type: 'info',
+        message: `Maximum ${MAX_SEATS_PER_PERSON} seats can be selected per person. Tap one of your selected seats to change it.`,
+      });
+      return;
+    }
+
     eventSeatLockRef.current = true;
     setSeatActionLoading(true);
     setSeatNotice(null);
-    const seatNum = cell.seatNumber.toUpperCase();
     const nextSeats =
       currentState === 'SELECTED'
         ? mySelectedSeats.filter((s) => s !== seatNum)
@@ -927,6 +944,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           coachPreset: COACH_PRESET_KEY,
           seatNumbers: localSelectedSeats,
           holdToken,
+          customer: {
+            full_name: effectiveName,
+            email: effectiveEmail,
+            phone: effectivePhone,
+          },
         }),
       });
       const ct = confirmRes.headers.get('content-type') || '';
@@ -982,7 +1004,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       const lastName = names.length > 1 ? names.slice(1).join(' ') : 'Guest';
       const seatMeta = ` | Coach: ${BUS_LAYOUT_PRESETS[COACH_PRESET_KEY].label} | Selected Seats: ${localSelectedSeats.join(', ')}`;
 
-      const { error } = await supabase.from('bookings').insert({
+      const baseBookingPayload = {
         user_id: effectiveUserId,
         first_name: firstName,
         last_name: lastName,
@@ -992,7 +1014,20 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         guests: localSelectedSeats.length,
         notes: `Package: ${packageTitle} | Destination: ${destination}${seatMeta}${notes ? `\n${notes}` : ''}`,
         event_id: matchedEvent?.id || null,
+      };
+
+      let { error } = await supabase.from('bookings').insert({
+        ...baseBookingPayload,
+        seat_numbers: localSelectedSeats,
+        ticket_count: localSelectedSeats.length,
+        hold_token: holdToken,
+        payment_status: 'pending',
       });
+
+      if (error && (error.code === 'PGRST204' || error.message?.includes('column'))) {
+        const retryRes = await supabase.from('bookings').insert(baseBookingPayload);
+        error = retryRes.error;
+      }
 
       if (error) {
         if (rollbackToken && !usedDirectRpcConfirm) {
@@ -1055,6 +1090,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setSeatNotice({
         type: 'error',
         message: 'Select at least one seat on the coach before booking.',
+      });
+      return;
+    }
+    if (activeSeats.length > MAX_SEATS_PER_PERSON) {
+      setSeatNotice({
+        type: 'error',
+        message: `Maximum ${MAX_SEATS_PER_PERSON} seats can be selected per person.`,
       });
       return;
     }
@@ -1251,15 +1293,46 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   const usingFallbackSeatFlow = Boolean(!hasAssignedBuses && !isMatchedEventSoldOut && !submitted);
 
-  // Live poll + hold countdown + tab close release for Case 2 32-seater coach locking
+  // Live Realtime + 3s poll + window focus sync for Case 2 32-seater coach locking
   useEffect(() => {
     if (!isOpen || !usingFallbackSeatFlow) return;
     void fetchTripSeats(false);
+
     const poll = window.setInterval(() => {
       void fetchTripSeats(true);
     }, 3000);
-    return () => window.clearInterval(poll);
-  }, [isOpen, usingFallbackSeatFlow, fetchTripSeats]);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchTripSeats(true);
+      }
+    };
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    const channel = supabase
+      .channel(`trip-coach-live-${tripScopeKey}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'trip_seat_status_public',
+          filter: `scope_key=eq.${tripScopeKey}`,
+        },
+        () => {
+          void fetchTripSeats(true);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      window.clearInterval(poll);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      void supabase.removeChannel(channel);
+    };
+  }, [isOpen, usingFallbackSeatFlow, tripScopeKey, fetchTripSeats]);
 
   const prevTripCountdownRef = useRef<number>(0);
   useEffect(() => {
@@ -2268,6 +2341,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                           selectedSeats={mySelectedSeats}
                           onToggleSeat={handleToggleSeat}
                           disabled={seatActionLoading}
+                          maxSelectableSeats={MAX_SEATS_PER_PERSON}
                         />
                       ) : (
                         <BusSeatMap
@@ -2278,26 +2352,26 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                           selectedSeats={localSelectedSeats}
                           onToggleSeat={handleToggleLocalSeat}
                           disabled={tripSeatActionLoading}
+                          maxSelectableSeats={MAX_SEATS_PER_PERSON}
                         />
                       )}
                     </div>
 
-                    {/* Column 1 Bottom on Desktop / Below Map on Mobile: Summary & Book CTA */}
-                    <div className="lg:col-span-5 lg:col-start-1 lg:row-start-2 min-w-0">
-                      <div className="rounded-2xl bg-black/[0.04] dark:bg-white/[0.05] p-4 flex flex-col gap-3">
+                    {/* Column 1 Bottom on Desktop: Summary & Book CTA */}
+                    <div className="hidden lg:block lg:col-span-5 lg:col-start-1 lg:row-start-2 min-w-0">
+                      <div className="rounded-2xl bg-[#08121B]/[0.04] dark:bg-white/[0.05] border border-[#08121B]/10 dark:border-[#F4E8D2]/10 p-4 flex flex-col gap-3">
                         <div className="space-y-1">
-                          <div className="text-xs text-slate-600 dark:text-white/75">
+                          <div className="text-xs text-slate-600 dark:text-[#F4E8D2]/75">
                             {activeSelectedSeats.length > 0 ? (
                               <>
                                 Selected Seat(s):{' '}
                                 <strong className="text-[#FF6A00] font-mono tabular-nums">
                                   {activeSelectedSeats.join(', ')}
                                 </strong>{' '}
-                                ({activeSelectedSeats.length}{' '}
-                                {activeSelectedSeats.length === 1 ? 'traveler' : 'travelers'})
+                                ({activeSelectedSeats.length} / {MAX_SEATS_PER_PERSON} max)
                               </>
                             ) : (
-                              'Tap your preferred seat on the 32-seat coach diagram to book.'
+                              `Tap up to ${MAX_SEATS_PER_PERSON} preferred seats on the coach diagram to book.`
                             )}
                           </div>
                           {((hasAssignedBuses && mySelectedSeats.length > 0) ||
@@ -2320,7 +2394,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                               onClick={() =>
                                 hasAssignedBuses ? void handleClearSelection() : void handleClearTripSeats()
                               }
-                              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-black/[0.06] dark:bg-white/[0.08] text-xs font-bold text-slate-800 dark:text-white hover:bg-black/10 dark:hover:bg-white/15 transition-colors cursor-pointer"
+                              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#08121B]/[0.06] dark:bg-white/[0.08] text-xs font-bold text-slate-800 dark:text-white hover:bg-[#08121B]/10 dark:hover:bg-white/15 transition-colors cursor-pointer"
                             >
                               Clear
                             </button>
@@ -2334,7 +2408,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                               isSubmitting
                             }
                             onClick={() => void handlePressBookSeats()}
-                            className="flex-1 min-h-[48px] px-5 py-3 rounded-xl bg-[#FF6A00] hover:bg-[#ff7e24] text-[#08121B] font-black text-xs uppercase tracking-wider shadow-lg shadow-[#FF6A00]/25 disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                            className="flex-1 min-h-[48px] px-5 py-3 rounded-xl bg-gradient-to-r from-[#E67A3A] to-[#FF6A00] hover:from-[#FF6A00] hover:to-[#ff8524] text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-[#FF6A00]/25 disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer transition-all"
                           >
                             <span>
                               {isSubmitting
@@ -2346,6 +2420,73 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                                 : 'Book Seat(s)'}
                             </span>
                             <ArrowRight className="w-4 h-4 shrink-0" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Mobile Sticky Bottom Action Bar (Thumb-reachable on Phones) */}
+                    <div
+                      className="lg:hidden sticky bottom-0 z-20 -mx-[clamp(14px,3.5vw,40px)] px-[clamp(14px,3.5vw,40px)] py-3 mt-1 bg-[#F7F6F3]/95 dark:bg-[#070B10]/95 backdrop-blur-md border-t border-[#08121B]/12 dark:border-[#F4E8D2]/12"
+                      style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          {activeSelectedSeats.length > 0 ? (
+                            <>
+                              <div className="text-[11px] font-bold text-slate-600 dark:text-[#F4E8D2]/75 truncate">
+                                Seats ({activeSelectedSeats.length}/{MAX_SEATS_PER_PERSON} max):{' '}
+                                <span className="font-mono text-[#FF6A00] tabular-nums">
+                                  {activeSelectedSeats.join(', ')}
+                                </span>
+                              </div>
+                              {((hasAssignedBuses && mySelectedSeats.length > 0) ||
+                                (!hasAssignedBuses && fallbackBasePrice > 0)) && (
+                                <div className="text-sm font-black text-slate-950 dark:text-white tabular-nums">
+                                  {hasAssignedBuses ? currency : 'KES'}{' '}
+                                  {(hasAssignedBuses ? totalAmount : fallbackFareEstimate).toLocaleString()}
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <div className="text-xs font-medium text-slate-600 dark:text-[#F4E8D2]/70">
+                              Tap up to {MAX_SEATS_PER_PERSON} seats to select
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {activeSelectedSeats.length > 0 && (
+                            <button
+                              type="button"
+                              disabled={seatActionLoading || tripSeatActionLoading || isSubmitting}
+                              onClick={() =>
+                                hasAssignedBuses ? void handleClearSelection() : void handleClearTripSeats()
+                              }
+                              className="min-h-[44px] px-3 py-2 rounded-xl bg-[#08121B]/[0.07] dark:bg-white/[0.08] text-xs font-bold text-slate-800 dark:text-white cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={
+                              activeSelectedSeats.length === 0 ||
+                              seatActionLoading ||
+                              tripSeatActionLoading ||
+                              isSubmitting
+                            }
+                            onClick={() => void handlePressBookSeats()}
+                            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#E67A3A] to-[#FF6A00] hover:from-[#FF6A00] hover:to-[#ff8524] text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-[#FF6A00]/25 disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                          >
+                            <span>
+                              {isSubmitting
+                                ? 'Booking...'
+                                : activeSelectedSeats.length > 0
+                                ? `Book (${activeSelectedSeats.length})`
+                                : 'Book Seat'}
+                            </span>
+                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                           </button>
                         </div>
                       </div>

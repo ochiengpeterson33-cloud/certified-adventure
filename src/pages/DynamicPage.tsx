@@ -21,6 +21,11 @@ import { ArrowLeft, Loader2 } from 'lucide-react';
 const BookingModal = lazy(() =>
   import('../components/BookingModal').then((m) => ({ default: m.BookingModal }))
 );
+const ExperienceBookingModal = lazy(() =>
+  import('../components/ExperienceBookingModal').then((m) => ({
+    default: m.ExperienceBookingModal,
+  }))
+);
 
 export function DynamicPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -39,6 +44,15 @@ export function DynamicPage() {
   const [hasOpenedBooking, setHasOpenedBooking] = useState(false);
   const [bookingDestination, setBookingDestination] = useState('Maasai Mara');
   const [bookingPackageTitle, setBookingPackageTitle] = useState('');
+  const [isExperienceBookingOpen, setIsExperienceBookingOpen] = useState(false);
+  const [hasOpenedExperienceBooking, setHasOpenedExperienceBooking] = useState(false);
+  const [experienceBookingTarget, setExperienceBookingTarget] = useState<{
+    id?: string;
+    title?: string;
+    location?: string;
+    imageUrl?: string;
+    videoUrl?: string;
+  } | null>(null);
 
   const wantsDraftPreview =
     isAdmin && new URLSearchParams(location.search).get('preview') === 'draft';
@@ -89,8 +103,22 @@ export function DynamicPage() {
   const handleOpenBookingModal = (destination?: string, packageTitle?: string) => {
     if (destination) setBookingDestination(destination);
     if (packageTitle) setBookingPackageTitle(packageTitle);
+    setIsExperienceBookingOpen(false);
     setHasOpenedBooking(true);
     setIsBookingOpen(true);
+  };
+
+  const handleOpenExperienceBooking = (experience: {
+    id?: string;
+    title?: string;
+    location?: string;
+    imageUrl?: string;
+    videoUrl?: string;
+  }) => {
+    setIsBookingOpen(false);
+    setExperienceBookingTarget(experience);
+    setHasOpenedExperienceBooking(true);
+    setIsExperienceBookingOpen(true);
   };
 
   const handleNavigateSection = (target: string) => {
@@ -172,6 +200,7 @@ export function DynamicPage() {
             sections={sections}
             globalSettings={globals}
             onOpenBookingModal={handleOpenBookingModal}
+            onOpenExperienceBooking={handleOpenExperienceBooking}
             onNavigateSection={handleNavigateSection}
           />
         )}
@@ -193,6 +222,21 @@ export function DynamicPage() {
               onClose={() => setIsBookingOpen(false)}
               destination={bookingDestination}
               packageTitle={bookingPackageTitle}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+
+      {hasOpenedExperienceBooking && (
+        <ErrorBoundary
+          fallbackTitle="Experience Booking Interrupted"
+          onReset={() => setIsExperienceBookingOpen(false)}
+        >
+          <Suspense fallback={null}>
+            <ExperienceBookingModal
+              isOpen={isExperienceBookingOpen}
+              onClose={() => setIsExperienceBookingOpen(false)}
+              initialExperience={experienceBookingTarget}
             />
           </Suspense>
         </ErrorBoundary>

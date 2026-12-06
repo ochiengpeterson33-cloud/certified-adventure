@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { getVerifiedAuthHeader } from '../lib/bookingUser';
 import { getOrCreateBusHoldToken, md5Hex } from '../lib/holdToken';
-import type { BusLayoutConfig, SeatVisualState } from '../lib/busLayout';
+import { MAX_SEATS_PER_PERSON, type BusLayoutConfig, type SeatVisualState } from '../lib/busLayout';
 
 export interface AssignedEventBus {
   event_bus_id: string;
@@ -167,9 +167,9 @@ export function useEventBusBooking(eventId: string | null, enabled: boolean) {
     return map;
   }, []);
 
-  const fetchContext = useCallback(async () => {
+  const fetchContext = useCallback(async (silent = false) => {
     if (!eventId || !enabled) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError(null);
     try {
       let data: any = null;
@@ -228,12 +228,12 @@ export function useEventBusBooking(eventId: string | null, enabled: boolean) {
       console.error('[useEventBusBooking] fetchContext failed:', err);
       setError(toErrorMessage(err, 'Failed to fetch event buses. Please retry.'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [eventId, enabled, holdToken, normalizeSeatStates]);
 
   useEffect(() => {
-    void fetchContext();
+    void fetchContext(false);
   }, [fetchContext]);
 
   // Subscribe to Realtime seat status changes for immediate multi-user synchronization
@@ -310,8 +310,23 @@ export function useEventBusBooking(eventId: string | null, enabled: boolean) {
         setRealtimeLive(status === 'SUBSCRIBED');
       });
 
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchContext(true);
+      }
+    };
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    const backgroundSync = window.setInterval(() => {
+      void fetchContext(true);
+    }, 8000);
+
     return () => {
       setRealtimeLive(false);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.clearInterval(backgroundSync);
       void supabase.removeChannel(channel);
     };
   }, [eventId, enabled, migrationMissing, fetchContext]);
@@ -398,6 +413,15 @@ export function useEventBusBooking(eventId: string | null, enabled: boolean) {
   const holdSeats = useCallback(
     async (eventBusId: string, seatNumbers: string[], replace = true) => {
       if (!eventId) return { ok: false, error: 'Missing event.' };
+      const uniqueSeats = [
+        ...new Set(seatNumbers.map((s) => String(s || '').trim().toUpperCase()).filter(Boolean)),
+      ];
+      if (uniqueSeats.length > MAX_SEATS_PER_PERSON) {
+        return {
+          ok: false,
+          error: `You can select a maximum of ${MAX_SEATS_PER_PERSON} seats per person.`,
+        };
+      }
       try {
         const apiAvailable = await detectApiServer();
         let result: any = null;

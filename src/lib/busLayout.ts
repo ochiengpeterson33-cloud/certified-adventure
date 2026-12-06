@@ -1,3 +1,5 @@
+export const MAX_SEATS_PER_PERSON = 2;
+
 export type SeatCategoryKey = 'standard' | 'vip' | 'window' | 'recliner';
 
 export type SeatVisualState = 'AVAILABLE' | 'SELECTED' | 'HELD' | 'BOOKED' | 'UNAVAILABLE';
@@ -53,10 +55,10 @@ export interface GeneratedBusGrid {
 }
 
 export const DEFAULT_SEAT_CATEGORIES: Record<SeatCategoryKey, SeatCategoryConfig> = {
-  standard: { label: 'Standard', color: '#0284C7', priceDelta: 0, priceOverride: null },
-  vip: { label: 'VIP Front', color: '#FACC15', priceDelta: 500, priceOverride: null },
-  window: { label: 'Window', color: '#A78BFA', priceDelta: 0, priceOverride: null },
-  recliner: { label: 'Executive', color: '#F59E0B', priceDelta: 300, priceOverride: null },
+  standard: { label: 'Standard', color: '#29492F', priceDelta: 0, priceOverride: null },
+  vip: { label: 'VIP Front', color: '#E67A3A', priceDelta: 500, priceOverride: null },
+  window: { label: 'Window', color: '#8B5A2B', priceDelta: 0, priceOverride: null },
+  recliner: { label: 'Executive', color: '#C87D32', priceDelta: 300, priceOverride: null },
 };
 
 export const BUS_LAYOUT_PRESETS: Record<

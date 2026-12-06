@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { motion } from 'motion/react';
 import { ArrowRight, Bus, Map, Heart, Compass, Users, Car, MapPin } from 'lucide-react';
 import {
@@ -8,6 +8,11 @@ import {
   HomepageExperienceKey,
 } from '../hooks/useSupabaseData';
 import { useTheme } from '../contexts/ThemeContext';
+import type { ExperienceBookingRequest } from './ExperienceBookingModal';
+
+const ExperienceBookingModal = lazy(() =>
+  import('./ExperienceBookingModal').then((m) => ({ default: m.ExperienceBookingModal }))
+);
 
 interface ExperienceData {
   id: string;
@@ -106,12 +111,18 @@ const ExperienceVideo = ({ src }: { src: string }) => {
 
 interface OurExperiencesProps {
   onOpenBookingModal?: (destination?: string, packageTitle?: string) => void;
+  onOpenExperienceBooking?: (experience: ExperienceBookingRequest) => void;
   visibleCards?: Partial<Record<HomepageExperienceKey, boolean>>;
 }
 
-export const OurExperiences: React.FC<OurExperiencesProps> = ({ onOpenBookingModal, visibleCards }) => {
+export const OurExperiences: React.FC<OurExperiencesProps> = ({
+  onOpenExperienceBooking,
+  visibleCards,
+}) => {
   const { data: dynamicImages } = useHomepageExperiences();
   const { isDark } = useTheme();
+  const [standaloneExperience, setStandaloneExperience] =
+    useState<ExperienceBookingRequest | null>(null);
 
   const visibleExperiences = experiences.filter((exp) =>
     visibleCards ? visibleCards[exp.id as HomepageExperienceKey] !== false : true
@@ -123,7 +134,18 @@ export const OurExperiences: React.FC<OurExperiencesProps> = ({ onOpenBookingMod
   const glassStyles = computeExperiencesGlassStyles(glassConfig, isDark);
 
   const handleBook = (exp: ExperienceData) => {
-    onOpenBookingModal?.(exp.location, exp.title);
+    const req: ExperienceBookingRequest = {
+      id: exp.id,
+      title: exp.title,
+      location: exp.location,
+      imageUrl: dynamicImages?.[exp.id] || undefined,
+      videoUrl: dynamicImages?.[exp.id + '_video'] || undefined,
+    };
+    if (onOpenExperienceBooking) {
+      onOpenExperienceBooking(req);
+    } else {
+      setStandaloneExperience(req);
+    }
   };
 
   return (
@@ -238,6 +260,16 @@ export const OurExperiences: React.FC<OurExperiencesProps> = ({ onOpenBookingMod
           })}
         </div>
       </div>
+
+      {standaloneExperience && (
+        <Suspense fallback={null}>
+          <ExperienceBookingModal
+            isOpen={Boolean(standaloneExperience)}
+            onClose={() => setStandaloneExperience(null)}
+            initialExperience={standaloneExperience}
+          />
+        </Suspense>
+      )}
     </section>
   );
 };

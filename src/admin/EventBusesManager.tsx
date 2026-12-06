@@ -18,8 +18,19 @@ import {
   Calendar,
   AlertTriangle,
   Wifi,
+  CreditCard,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { getVerifiedAuthHeader } from '../lib/bookingUser';
+import {
+  extractBookingSeatNumbers,
+  isBookingPaymentConfirmed,
+  getBookingPaymentState,
+} from '../lib/adminSeatBookingUtils';
+import {
+  adminManageTripCoachSeat,
+  releaseSeatsForAdminBooking,
+} from '../lib/adminSeatRelease';
 import { BusSeatMap } from '../components/BusSeatMap';
 import {
   BUS_LAYOUT_PRESETS,
@@ -33,6 +44,8 @@ import {
 import type { LiveSeatStatusEntry } from '../hooks/useEventBusBooking';
 
 type AdminTab = 'monitor' | 'assignments' | 'fleet' | 'manifest';
+const DEFAULT_COACH_VALUE = '__default_coach__';
+const DEFAULT_COACH_PRESET = '2+1_vip' as const;
 
 export function EventBusesManager() {
   const [searchParams] = useSearchParams();
@@ -43,6 +56,7 @@ export function EventBusesManager() {
   const [selectedEventId, setSelectedEventId] = useState<string>(initialEventId);
   const [selectedEventBusId, setSelectedEventBusId] = useState<string>('');
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [seatActionBusy, setSeatActionBusy] = useState(false);
 
   // Fleet / Layout Builder State
   const [editingBusId, setEditingBusId] = useState<string | null>(null);
@@ -133,13 +147,22 @@ export function EventBusesManager() {
 
   useEffect(() => {
     if (eventBuses.length === 0) {
-      setSelectedEventBusId('');
+      setSelectedEventBusId(DEFAULT_COACH_VALUE);
       return;
     }
-    if (!selectedEventBusId || !eventBuses.some((eb: any) => eb.id === selectedEventBusId)) {
+    if (
+      !selectedEventBusId ||
+      (selectedEventBusId !== DEFAULT_COACH_VALUE && !eventBuses.some((eb: any) => eb.id === selectedEventBusId))
+    ) {
       setSelectedEventBusId(eventBuses[0].id);
     }
   }, [eventBuses, selectedEventBusId]);
+
+  const isDefaultCoachMode = selectedEventBusId === DEFAULT_COACH_VALUE;
+  const activeEventObj = useMemo(
+    () => events.find((e: any) => e.id === selectedEventId) || null,
+    [events, selectedEventId]
+  );
 
   // Load Confidential Admin-Only Supplier Records
   const { data: supplierRecords = [], refetch: refetchSuppliers } = useQuery({
@@ -154,10 +177,25 @@ export function EventBusesManager() {
     },
   });
 
-  // Load Live Seat Reservations (with passenger PII for Admin Monitor)
+  // Load Bookings for Selected Event (provides payment confirmation status + passenger details)
+  const { data: eventBookings = [], refetch: refetchEventBookings } = useQuery({
+    queryKey: ['admin-event-bookings', selectedEventId],
+    enabled: Boolean(selectedEventId),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('bookings')
+        .select('*')
+        .eq('event_id', selectedEventId)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
+  // Load Live Seat Reservations for Fleet Bus (with passenger PII for Admin Monitor)
   const { data: reservations = [], refetch: refetchReservations } = useQuery({
     queryKey: ['admin-seat-reservations', selectedEventBusId],
-    enabled: Boolean(selectedEventBusId),
+    enabled: Boolean(selectedEventBusId && !isDefaultCoachMode),
     queryFn: async () => {
       await supabase.rpc('purge_expired_seat_holds', { p_event_bus_id: selectedEventBusId });
       const { data, error } = await supabase
@@ -166,6 +204,45 @@ export function EventBusesManager() {
         .eq('event_bus_id', selectedEventBusId);
       if (error) throw error;
       return data || [];
+    },
+  });
+
+  // Load Live Seat Reservations for Default 32-Seater Event Coach (trip_seat_reservations + server store)
+  const { data: tripSeatRows = [], refetch: refetchTripSeats } = useQuery({
+    queryKey: ['admin-trip-seat-reservations', selectedEventId],
+    enabled: Boolean(selectedEventId && isDefaultCoachMode),
+    queryFn: async () => {
+      const scopeKey = `event:${selectedEventId}`;
+      const authHeader = await getVerifiedAuthHeader();
+      if (authHeader.Authorization) {
+        const res = await fetch(
+          `/api/admin/trip-seats?scopeKey=${encodeURIComponent(scopeKey)}&coachPreset=${encodeURIComponent(
+            DEFAULT_COACH_PRESET
+          )}`,
+          { headers: { Accept: 'application/json', ...authHeader }, cache: 'no-store' }
+        ).catch(() => null);
+        if (res && res.ok) {
+          const json = await res.json().catch(() => null);
+          if (json?.ok && Array.isArray(json.seats)) {
+            return json.seats;
+          }
+        }
+      }
+
+      const { data: rpcData } = await supabase.rpc('admin_get_trip_seat_reservations', {
+        p_scope_key: scopeKey,
+        p_coach_preset: DEFAULT_COACH_PRESET,
+      });
+      if (rpcData?.ok && Array.isArray(rpcData.seats)) {
+        return rpcData.seats;
+      }
+
+      const { data: fallbackRows } = await supabase
+        .from('trip_seat_reservations')
+        .select('*')
+        .eq('scope_key', scopeKey)
+        .eq('coach_preset', DEFAULT_COACH_PRESET);
+      return fallbackRows || [];
     },
   });
 
@@ -179,7 +256,7 @@ export function EventBusesManager() {
         .select('*, bookings(booking_reference, payment_status, status)')
         .eq('event_id', selectedEventId)
         .order('seat_number', { ascending: true });
-      if (selectedEventBusId) {
+      if (selectedEventBusId && !isDefaultCoachMode) {
         query = query.eq('event_bus_id', selectedEventBusId);
       }
       const { data, error } = await query;
@@ -191,7 +268,7 @@ export function EventBusesManager() {
   // Load Seat Audit Logs
   const { data: auditLogs = [], refetch: refetchAuditLogs } = useQuery({
     queryKey: ['admin-seat-audit-logs', selectedEventBusId],
-    enabled: Boolean(selectedEventBusId),
+    enabled: Boolean(selectedEventBusId && !isDefaultCoachMode),
     queryFn: async () => {
       const { data, error } = await supabase
         .from('seat_audit_logs')
@@ -204,9 +281,26 @@ export function EventBusesManager() {
     },
   });
 
-  // Realtime sync on monitor view
+  // Realtime sync on monitor view (supports both fleet buses & default 32-seater event coach)
   useEffect(() => {
-    if (!selectedEventBusId) return;
+    if (!selectedEventId || !selectedEventBusId) return;
+    if (isDefaultCoachMode) {
+      const channel = supabase
+        .channel(`admin-trip-monitor-${selectedEventId}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'trip_seat_status_public', filter: `scope_key=eq.event:${selectedEventId}` },
+          () => {
+            void refetchTripSeats();
+            void refetchEventBookings();
+          }
+        )
+        .subscribe();
+      return () => {
+        void supabase.removeChannel(channel);
+      };
+    }
+
     const channel = supabase
       .channel(`admin-monitor-${selectedEventBusId}`)
       .on(
@@ -216,25 +310,127 @@ export function EventBusesManager() {
           void refetchReservations();
           void refetchTickets();
           void refetchAuditLogs();
+          void refetchEventBookings();
         }
       )
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [selectedEventBusId, refetchReservations, refetchTickets, refetchAuditLogs]);
+  }, [
+    selectedEventId,
+    selectedEventBusId,
+    isDefaultCoachMode,
+    refetchReservations,
+    refetchTripSeats,
+    refetchTickets,
+    refetchAuditLogs,
+    refetchEventBookings,
+  ]);
 
   const activeEventBus = useMemo(
-    () => eventBuses.find((eb: any) => eb.id === selectedEventBusId) || null,
-    [eventBuses, selectedEventBusId]
+    () => (isDefaultCoachMode ? null : eventBuses.find((eb: any) => eb.id === selectedEventBusId) || null),
+    [eventBuses, selectedEventBusId, isDefaultCoachMode]
   );
+
+  // Map seatNumber -> matching non-cancelled booking (for payment status & contact details)
+  const bookingById = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const b of eventBookings as any[]) {
+      map.set(b.id, b);
+    }
+    return map;
+  }, [eventBookings]);
+
+  const bookingBySeatMap = useMemo<Record<string, any>>(() => {
+    const map: Record<string, any> = {};
+    for (const b of eventBookings as any[]) {
+      if (b.status === 'cancelled') continue;
+      if (!isDefaultCoachMode && b.event_bus_id && b.event_bus_id !== selectedEventBusId) continue;
+      const seats = extractBookingSeatNumbers(b);
+      for (const s of seats) {
+        if (!map[s]) {
+          map[s] = b;
+        }
+      }
+    }
+    return map;
+  }, [eventBookings, isDefaultCoachMode, selectedEventBusId]);
+
+  // Unified seat entries for BOTH Fleet Bus mode and Default 32-Seater Coach mode
+  const unifiedSeatRecords = useMemo<Record<string, any>>(() => {
+    const records: Record<string, any> = {};
+    if (isDefaultCoachMode) {
+      for (const r of tripSeatRows as any[]) {
+        const seatKey = String(r.seat_number || '').toUpperCase();
+        if (!seatKey) continue;
+        const matchedBooking = (r.booking_id && bookingById.get(r.booking_id)) || bookingBySeatMap[seatKey] || null;
+        records[seatKey] = {
+          seat_number: seatKey,
+          state: r.state,
+          seat_category: 'standard',
+          expires_at: r.expires_at,
+          booking_id: r.booking_id || matchedBooking?.id || null,
+          booking: matchedBooking,
+          passenger_name:
+            r.passenger_name ||
+            (matchedBooking ? `${matchedBooking.first_name || ''} ${matchedBooking.last_name || ''}`.trim() : null),
+          passenger_email: r.passenger_email || matchedBooking?.email || null,
+          passenger_phone: r.passenger_phone || matchedBooking?.phone || null,
+          payment_state: matchedBooking ? getBookingPaymentState(matchedBooking) : 'unconfirmed',
+          payment_confirmed: matchedBooking ? isBookingPaymentConfirmed(matchedBooking) : false,
+        };
+      }
+      // Also surface active bookings with extracted seats not yet recorded in tripSeatRows
+      for (const [seatKey, matchedBooking] of Object.entries<any>(bookingBySeatMap)) {
+        if (!records[seatKey]) {
+          records[seatKey] = {
+            seat_number: seatKey,
+            state: 'BOOKED',
+            seat_category: 'standard',
+            expires_at: null,
+            booking_id: matchedBooking.id,
+            booking: matchedBooking,
+            passenger_name: `${matchedBooking.first_name || ''} ${matchedBooking.last_name || ''}`.trim(),
+            passenger_email: matchedBooking.email || null,
+            passenger_phone: matchedBooking.phone || null,
+            payment_state: getBookingPaymentState(matchedBooking),
+            payment_confirmed: isBookingPaymentConfirmed(matchedBooking),
+          };
+        }
+      }
+    } else {
+      for (const r of reservations as any[]) {
+        const seatKey = String(r.seat_number || '').toUpperCase();
+        if (!seatKey) continue;
+        const matchedBooking = (r.booking_id && bookingById.get(r.booking_id)) || bookingBySeatMap[seatKey] || null;
+        records[seatKey] = {
+          ...r,
+          seat_number: seatKey,
+          booking: matchedBooking,
+          passenger_name:
+            r.passenger_name ||
+            (matchedBooking ? `${matchedBooking.first_name || ''} ${matchedBooking.last_name || ''}`.trim() : null),
+          passenger_email: r.passenger_email || matchedBooking?.email || null,
+          passenger_phone: r.passenger_phone || matchedBooking?.phone || null,
+          payment_state: matchedBooking
+            ? getBookingPaymentState(matchedBooking)
+            : r.state === 'BOOKED'
+            ? 'unconfirmed'
+            : 'unconfirmed',
+          payment_confirmed: matchedBooking ? isBookingPaymentConfirmed(matchedBooking) : false,
+        };
+      }
+    }
+    return records;
+  }, [isDefaultCoachMode, tripSeatRows, reservations, bookingById, bookingBySeatMap]);
 
   const seatStateMap = useMemo(() => {
     const map: Record<string, LiveSeatStatusEntry> = {};
-    for (const r of reservations as any[]) {
-      map[String(r.seat_number).toUpperCase()] = {
-        event_bus_id: r.event_bus_id,
-        seat_number: String(r.seat_number).toUpperCase(),
+    for (const [seatKey, r] of Object.entries<any>(unifiedSeatRecords)) {
+      map[seatKey] = {
+        event_bus_id: isDefaultCoachMode ? DEFAULT_COACH_PRESET : r.event_bus_id || selectedEventBusId,
+        seat_number: seatKey,
         state: r.state,
         seat_category: r.seat_category || 'standard',
         expires_at: r.expires_at,
@@ -242,14 +438,20 @@ export function EventBusesManager() {
       };
     }
     return map;
-  }, [reservations]);
+  }, [unifiedSeatRecords, isDefaultCoachMode, selectedEventBusId]);
+
+  const occupiedSeatList = useMemo(
+    () =>
+      Object.values(unifiedSeatRecords).sort((a: any, b: any) =>
+        String(a.seat_number).localeCompare(String(b.seat_number), undefined, { numeric: true })
+      ),
+    [unifiedSeatRecords]
+  );
 
   const inspectedReservation = useMemo(() => {
     if (!inspectedSeat) return null;
-    return (
-      (reservations as any[]).find((r) => String(r.seat_number).toUpperCase() === inspectedSeat.toUpperCase()) || null
-    );
-  }, [reservations, inspectedSeat]);
+    return unifiedSeatRecords[inspectedSeat.toUpperCase()] || null;
+  }, [unifiedSeatRecords, inspectedSeat]);
 
   const builderGrid = useMemo(() => generateBusGrid(busLayout, 0), [busLayout]);
 
@@ -362,31 +564,109 @@ export function EventBusesManager() {
     }
   };
 
+  const refreshAllSeatData = async () => {
+    await Promise.all([
+      refetchReservations(),
+      refetchTripSeats(),
+      refetchEventBookings(),
+      refetchTickets(),
+      refetchAuditLogs(),
+    ]);
+    void queryClient.invalidateQueries({ queryKey: ['bookings'] });
+  };
+
+  const handleReleaseSeatRecord = async (seatNumber: string, record?: any, reasonText?: string) => {
+    if (!selectedEventId || !seatNumber) return;
+    setSeatActionBusy(true);
+    try {
+      const targetRecord = record || unifiedSeatRecords[seatNumber.toUpperCase()];
+      if (targetRecord?.booking) {
+        const rel = await releaseSeatsForAdminBooking({
+          booking: targetRecord.booking,
+          seatNumbers: [seatNumber],
+          cancelBookingIfEmpty: true,
+          reason: reasonText || 'Admin released seat with unconfirmed payment',
+        });
+        if (!rel.ok) throw new Error(rel.error || 'Failed to release booking seat.');
+      }
+
+      if (isDefaultCoachMode) {
+        const res = await adminManageTripCoachSeat({
+          scopeKey: `event:${selectedEventId}`,
+          coachPreset: DEFAULT_COACH_PRESET,
+          seatNumber,
+          action: 'release',
+          reason: reasonText || 'Admin released seat live for booking',
+        });
+        if (!res.ok) throw new Error(res.error || 'Unable to release coach seat.');
+      } else if (selectedEventBusId) {
+        const { data, error } = await supabase.rpc('admin_manage_event_seat', {
+          p_event_id: selectedEventId,
+          p_event_bus_id: selectedEventBusId,
+          p_seat_number: seatNumber,
+          p_action: 'release',
+          p_reason: reasonText || 'Admin released seat live for booking',
+          p_passenger: null,
+        });
+        if (error) throw error;
+        if (!data?.ok) throw new Error(data?.error || 'Action failed');
+      }
+
+      showToast('success', `Seat ${seatNumber} removed & live for booking again!`);
+      setManualReason('');
+      await refreshAllSeatData();
+    } catch (err: any) {
+      showToast('error', err?.message || 'Unable to release seat.');
+    } finally {
+      setSeatActionBusy(false);
+    }
+  };
+
   const handleAdminSeatAction = async (action: 'reserve' | 'block' | 'release') => {
     if (!selectedEventId || !selectedEventBusId || !inspectedSeat) return;
+    if (action === 'release') {
+      await handleReleaseSeatRecord(inspectedSeat, inspectedReservation, manualReason.trim() || undefined);
+      return;
+    }
+
+    setSeatActionBusy(true);
     try {
-      const { data, error } = await supabase.rpc('admin_manage_event_seat', {
-        p_event_id: selectedEventId,
-        p_event_bus_id: selectedEventBusId,
-        p_seat_number: inspectedSeat,
-        p_action: action,
-        p_reason: manualReason.trim() || null,
-        p_passenger:
-          action === 'reserve'
-            ? {
-                full_name: manualPassengerName.trim(),
-                email: manualPassengerEmail.trim(),
-                phone: manualPassengerPhone.trim(),
-              }
-            : null,
-      });
-      if (error) throw error;
-      if (!data?.ok) throw new Error(data?.error || 'Action failed');
-      showToast('success', `Seat ${inspectedSeat} updated (${data.new_state}).`);
+      if (isDefaultCoachMode) {
+        const res = await adminManageTripCoachSeat({
+          scopeKey: `event:${selectedEventId}`,
+          coachPreset: DEFAULT_COACH_PRESET,
+          seatNumber: inspectedSeat,
+          action,
+          reason: manualReason.trim() || undefined,
+        });
+        if (!res.ok) throw new Error(res.error || 'Unable to update coach seat.');
+        showToast('success', `Seat ${inspectedSeat} updated (${res.new_state || action}).`);
+      } else {
+        const { data, error } = await supabase.rpc('admin_manage_event_seat', {
+          p_event_id: selectedEventId,
+          p_event_bus_id: selectedEventBusId,
+          p_seat_number: inspectedSeat,
+          p_action: action,
+          p_reason: manualReason.trim() || null,
+          p_passenger:
+            action === 'reserve'
+              ? {
+                  full_name: manualPassengerName.trim(),
+                  email: manualPassengerEmail.trim(),
+                  phone: manualPassengerPhone.trim(),
+                }
+              : null,
+        });
+        if (error) throw error;
+        if (!data?.ok) throw new Error(data?.error || 'Action failed');
+        showToast('success', `Seat ${inspectedSeat} updated (${data.new_state}).`);
+      }
       setManualReason('');
-      await Promise.all([refetchReservations(), refetchTickets(), refetchAuditLogs()]);
+      await refreshAllSeatData();
     } catch (err: any) {
       showToast('error', err?.message || 'Unable to update seat.');
+    } finally {
+      setSeatActionBusy(false);
     }
   };
 
@@ -508,157 +788,342 @@ export function EventBusesManager() {
           TAB 1: LIVE SEAT MONITOR & MANUAL ADMIN SEAT CONTROL
          ===================================================================== */}
       {activeTab === 'monitor' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-white p-5 rounded-2xl border border-gray-200 shadow-sm space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-bold text-lg text-gray-900">Real-Time Seating Inspector</h2>
-                <p className="text-xs text-gray-500">Click any seat to inspect reservation details, block, reserve, or release.</p>
-              </div>
-              <select
-                value={selectedEventBusId}
-                onChange={(e) => {
-                  setSelectedEventBusId(e.target.value);
-                  setInspectedSeat(null);
-                }}
-                className="px-3 py-2 border border-gray-300 rounded-xl text-sm font-semibold bg-white"
-              >
-                {eventBuses.length === 0 ? (
-                  <option value="">No buses assigned to this event yet</option>
-                ) : (
-                  eventBuses.map((eb: any) => (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 bg-white p-5 rounded-2xl border border-gray-200 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-bold text-lg text-gray-900">Real-Time Seating Inspector</h2>
+                  <p className="text-xs text-gray-500">
+                    Click any booked or held seat to view passenger details, verify payment, or release unpaid seats back to live booking.
+                  </p>
+                </div>
+                <select
+                  value={selectedEventBusId}
+                  onChange={(e) => {
+                    setSelectedEventBusId(e.target.value);
+                    setInspectedSeat(null);
+                  }}
+                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm font-semibold bg-white"
+                >
+                  {eventBuses.map((eb: any) => (
                     <option key={eb.id} value={eb.id}>
                       {eb.display_name} — KES {Number(eb.ticket_price || 0).toLocaleString()}
                     </option>
-                  ))
-                )}
-              </select>
+                  ))}
+                  <option value={DEFAULT_COACH_VALUE}>
+                    Default 32-Seater Coach (Event Seat Bookings)
+                  </option>
+                </select>
+              </div>
+
+              {activeEventBus ? (
+                <BusSeatMap
+                  layoutConfig={activeEventBus.layout_override || activeEventBus.buses?.layout_config}
+                  basePrice={Number(activeEventBus.ticket_price || 0)}
+                  categoryPrices={activeEventBus.category_prices}
+                  seatStates={seatStateMap}
+                  selectedSeats={[]}
+                  adminMode={true}
+                  adminSelectedSeat={inspectedSeat}
+                  onToggleSeat={(cell) => setInspectedSeat(cell.seatNumber || null)}
+                />
+              ) : (
+                <BusSeatMap
+                  layoutConfig={BUS_LAYOUT_PRESETS[DEFAULT_COACH_PRESET].config}
+                  basePrice={Number(activeEventObj?.ticket_price || 0)}
+                  seatStates={seatStateMap}
+                  selectedSeats={[]}
+                  adminMode={true}
+                  adminSelectedSeat={inspectedSeat}
+                  onToggleSeat={(cell) => setInspectedSeat(cell.seatNumber || null)}
+                />
+              )}
             </div>
 
-            {activeEventBus ? (
-              <BusSeatMap
-                layoutConfig={activeEventBus.layout_override || activeEventBus.buses?.layout_config}
-                basePrice={Number(activeEventBus.ticket_price || 0)}
-                categoryPrices={activeEventBus.category_prices}
-                seatStates={seatStateMap}
-                selectedSeats={[]}
-                adminMode={true}
-                adminSelectedSeat={inspectedSeat}
-                onToggleSeat={(cell) => setInspectedSeat(cell.seatNumber || null)}
-              />
-            ) : (
-              <div className="py-16 text-center text-gray-500 border-2 border-dashed border-gray-200 rounded-2xl">
-                Assign a bus to this event under <strong>Event Buses & Suppliers</strong> to monitor live seats.
-              </div>
-            )}
+            <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm space-y-4 h-fit">
+              <h3 className="font-bold text-base text-gray-900 border-b border-gray-100 pb-3">
+                {inspectedSeat ? `Seat ${inspectedSeat} Control` : 'Select a Seat to Inspect'}
+              </h3>
+
+              {inspectedSeat ? (
+                <div className="space-y-4 text-xs">
+                  <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <strong>Current State:</strong>{' '}
+                        <span className="font-bold uppercase text-[#E67A3A]">
+                          {inspectedReservation?.state || 'AVAILABLE'}
+                        </span>
+                      </div>
+                      {inspectedReservation && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            inspectedReservation.payment_confirmed
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {inspectedReservation.payment_confirmed ? 'Paid' : 'Payment Unconfirmed'}
+                        </span>
+                      )}
+                    </div>
+                    {inspectedReservation?.booking?.booking_reference && (
+                      <div>
+                        <strong>Booking Ref:</strong>{' '}
+                        <span className="font-mono font-bold">{inspectedReservation.booking.booking_reference}</span>
+                      </div>
+                    )}
+                    {inspectedReservation?.passenger_name && (
+                      <div>
+                        <strong>Passenger:</strong> {inspectedReservation.passenger_name}
+                      </div>
+                    )}
+                    {inspectedReservation?.passenger_email && (
+                      <div>
+                        <strong>Email:</strong> {inspectedReservation.passenger_email}
+                      </div>
+                    )}
+                    {inspectedReservation?.passenger_phone && (
+                      <div>
+                        <strong>Phone:</strong> {inspectedReservation.passenger_phone}
+                      </div>
+                    )}
+                    {inspectedReservation?.expires_at && (
+                      <div>
+                        <strong>Hold Expires:</strong> {new Date(inspectedReservation.expires_at).toLocaleTimeString()}
+                      </div>
+                    )}
+                    {inspectedReservation?.admin_note && (
+                      <div>
+                        <strong>Admin Note:</strong> {inspectedReservation.admin_note}
+                      </div>
+                    )}
+                  </div>
+
+                  {inspectedReservation && !inspectedReservation.payment_confirmed && (
+                    <button
+                      type="button"
+                      disabled={seatActionBusy}
+                      onClick={() =>
+                        void handleReleaseSeatRecord(
+                          inspectedSeat,
+                          inspectedReservation,
+                          manualReason.trim() || 'Removed by admin — payment not confirmed'
+                        )
+                      }
+                      className="w-full py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      <Unlock className="w-3.5 h-3.5" />
+                      <span>Remove Unpaid Seat (Make Live)</span>
+                    </button>
+                  )}
+
+                  <div className="space-y-2.5">
+                    <input
+                      type="text"
+                      value={manualReason}
+                      onChange={(e) => setManualReason(e.target.value)}
+                      placeholder="Audit reason (optional)"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs"
+                    />
+                    {!isDefaultCoachMode && (
+                      <>
+                        <input
+                          type="text"
+                          value={manualPassengerName}
+                          onChange={(e) => setManualPassengerName(e.target.value)}
+                          placeholder="Passenger Name (for manual reserve)"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs"
+                        />
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="email"
+                            value={manualPassengerEmail}
+                            onChange={(e) => setManualPassengerEmail(e.target.value)}
+                            placeholder="Email"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs"
+                          />
+                          <input
+                            type="tel"
+                            value={manualPassengerPhone}
+                            onChange={(e) => setManualPassengerPhone(e.target.value)}
+                            placeholder="Phone"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs"
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 pt-2">
+                    <button
+                      type="button"
+                      disabled={seatActionBusy}
+                      onClick={() => void handleAdminSeatAction('reserve')}
+                      className="w-full py-2.5 px-3 rounded-xl bg-black hover:bg-neutral-800 text-white font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Manually Reserve (Booked)</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={seatActionBusy}
+                      onClick={() => void handleAdminSeatAction('block')}
+                      className="w-full py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      <Ban className="w-3.5 h-3.5" />
+                      <span>Block Seat (Unavailable)</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={seatActionBusy}
+                      onClick={() => void handleAdminSeatAction('release')}
+                      className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      <Unlock className="w-3.5 h-3.5" />
+                      <span>Release to Available</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-gray-500 py-8 text-center">
+                  Tap any seat inside the live bus grid on the left to inspect passenger details, verify payment, or release unpaid seats.
+                </p>
+              )}
+            </div>
           </div>
 
-          <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm space-y-4 h-fit">
-            <h3 className="font-bold text-base text-gray-900 border-b border-gray-100 pb-3">
-              {inspectedSeat ? `Seat ${inspectedSeat} Control` : 'Select a Seat to Inspect'}
-            </h3>
-
-            {inspectedSeat ? (
-              <div className="space-y-4 text-xs">
-                <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 space-y-1.5">
-                  <div>
-                    <strong>Current State:</strong>{' '}
-                    <span className="font-bold uppercase text-[#E67A3A]">
-                      {inspectedReservation?.state || 'AVAILABLE'}
-                    </span>
-                  </div>
-                  {inspectedReservation?.passenger_name && (
-                    <div>
-                      <strong>Passenger:</strong> {inspectedReservation.passenger_name}
-                    </div>
-                  )}
-                  {inspectedReservation?.passenger_email && (
-                    <div>
-                      <strong>Email:</strong> {inspectedReservation.passenger_email}
-                    </div>
-                  )}
-                  {inspectedReservation?.passenger_phone && (
-                    <div>
-                      <strong>Phone:</strong> {inspectedReservation.passenger_phone}
-                    </div>
-                  )}
-                  {inspectedReservation?.expires_at && (
-                    <div>
-                      <strong>Hold Expires:</strong> {new Date(inspectedReservation.expires_at).toLocaleTimeString()}
-                    </div>
-                  )}
-                  {inspectedReservation?.admin_note && (
-                    <div>
-                      <strong>Admin Note:</strong> {inspectedReservation.admin_note}
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-2.5">
-                  <input
-                    type="text"
-                    value={manualReason}
-                    onChange={(e) => setManualReason(e.target.value)}
-                    placeholder="Audit reason (optional)"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs"
-                  />
-                  <input
-                    type="text"
-                    value={manualPassengerName}
-                    onChange={(e) => setManualPassengerName(e.target.value)}
-                    placeholder="Passenger Name (for manual reserve)"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs"
-                  />
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="email"
-                      value={manualPassengerEmail}
-                      onChange={(e) => setManualPassengerEmail(e.target.value)}
-                      placeholder="Email"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs"
-                    />
-                    <input
-                      type="tel"
-                      value={manualPassengerPhone}
-                      onChange={(e) => setManualPassengerPhone(e.target.value)}
-                      placeholder="Phone"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleAdminSeatAction('reserve')}
-                    className="w-full py-2.5 px-3 rounded-xl bg-black hover:bg-neutral-800 text-white font-bold flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <Lock className="w-3.5 h-3.5" />
-                    <span>Manually Reserve (Booked)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleAdminSeatAction('block')}
-                    className="w-full py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <Ban className="w-3.5 h-3.5" />
-                    <span>Block Seat (Unavailable)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleAdminSeatAction('release')}
-                    className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <Unlock className="w-3.5 h-3.5" />
-                    <span>Release to Available</span>
-                  </button>
-                </div>
+          {/* Booked & Held Seats Roster (One-click removal for unconfirmed payments) */}
+          <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-base text-gray-900 flex items-center gap-2">
+                  <Users className="w-4 h-4 text-[#E67A3A]" />
+                  <span>Booked &amp; Held Seats ({occupiedSeatList.length})</span>
+                </h3>
+                <p className="text-xs text-gray-500">
+                  All seats currently reserved or held on this coach. Remove unconfirmed-payment seats to reopen them live.
+                </p>
               </div>
-            ) : (
-              <p className="text-xs text-gray-500 py-8 text-center">
-                Tap any seat inside the live bus grid on the left to inspect passenger details or override status.
-              </p>
-            )}
+              <button
+                type="button"
+                onClick={() => void refreshAllSeatData()}
+                className="px-3 py-1.5 rounded-lg border border-gray-300 hover:border-black text-xs font-bold text-gray-700 cursor-pointer"
+              >
+                Refresh Seats
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-gray-600 min-w-[640px]">
+                <thead className="bg-gray-50 uppercase text-gray-700 border-b border-gray-200">
+                  <tr>
+                    <th className="p-3">Seat</th>
+                    <th className="p-3">Passenger</th>
+                    <th className="p-3">Contact</th>
+                    <th className="p-3">Seat State</th>
+                    <th className="p-3">Payment Status</th>
+                    <th className="p-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {occupiedSeatList.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="p-8 text-center text-gray-400">
+                        All seats on this coach are currently available for live booking.
+                      </td>
+                    </tr>
+                  ) : (
+                    occupiedSeatList.map((seatRec: any) => (
+                      <tr
+                        key={seatRec.seat_number}
+                        onClick={() => setInspectedSeat(seatRec.seat_number)}
+                        className={`border-b border-gray-100 cursor-pointer transition-colors ${
+                          inspectedSeat === seatRec.seat_number ? 'bg-orange-50/70' : 'hover:bg-gray-50'
+                        }`}
+                      >
+                        <td className="p-3 font-black text-gray-900">Seat {seatRec.seat_number}</td>
+                        <td className="p-3 font-semibold text-gray-900">
+                          {seatRec.passenger_name || 'Guest / Pending Details'}
+                          {seatRec.booking?.booking_reference && (
+                            <div className="text-[10px] font-mono text-[#E67A3A]">
+                              {seatRec.booking.booking_reference}
+                            </div>
+                          )}
+                        </td>
+                        <td className="p-3">
+                          <div>{seatRec.passenger_email || '—'}</div>
+                          <div className="text-gray-400">{seatRec.passenger_phone || ''}</div>
+                        </td>
+                        <td className="p-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              seatRec.state === 'BOOKED'
+                                ? 'bg-slate-900 text-white'
+                                : seatRec.state === 'HELD'
+                                ? 'bg-orange-100 text-orange-800'
+                                : 'bg-gray-200 text-gray-700'
+                            }`}
+                          >
+                            {seatRec.state}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          {seatRec.payment_confirmed ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold uppercase text-[10px]">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Paid
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold uppercase text-[10px]">
+                              <CreditCard className="w-3 h-3" />
+                              Unconfirmed
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3 text-right">
+                          {!seatRec.payment_confirmed ? (
+                            <button
+                              type="button"
+                              disabled={seatActionBusy}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleReleaseSeatRecord(
+                                  seatRec.seat_number,
+                                  seatRec,
+                                  'Removed by admin — payment not confirmed'
+                                );
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-red-200 hover:border-red-600 font-bold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              <Unlock className="w-3 h-3" />
+                              <span>Remove Unpaid Seat</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={seatActionBusy}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleReleaseSeatRecord(
+                                  seatRec.seat_number,
+                                  seatRec,
+                                  'Manual admin release'
+                                );
+                              }}
+                              className="px-2.5 py-1 rounded-lg border border-gray-300 hover:border-black text-gray-700 font-semibold text-[11px] cursor-pointer disabled:opacity-50"
+                            >
+                              Release
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -1157,6 +1622,90 @@ export function EventBusesManager() {
          ===================================================================== */}
       {activeTab === 'manifest' && (
         <div className="space-y-6">
+          {occupiedSeatList.length > 0 && manifestTickets.length === 0 && (
+            <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-bold text-lg text-gray-900">
+                    Booked &amp; Held Coach Seats ({occupiedSeatList.length})
+                  </h2>
+                  <p className="text-xs text-gray-500">
+                    Passengers with reserved seats on the selected coach. Remove unpaid seats to make them live again.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('monitor')}
+                  className="px-3.5 py-2 rounded-xl border border-gray-300 hover:border-black text-xs font-bold text-gray-800 cursor-pointer"
+                >
+                  Open Live Seat Map
+                </button>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs text-gray-600">
+                  <thead className="bg-gray-50 uppercase text-gray-700 border-b border-gray-200">
+                    <tr>
+                      <th className="p-3">Seat</th>
+                      <th className="p-3">Passenger</th>
+                      <th className="p-3">Contact</th>
+                      <th className="p-3">State</th>
+                      <th className="p-3">Payment</th>
+                      <th className="p-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {occupiedSeatList.map((seatRec: any) => (
+                      <tr key={seatRec.seat_number} className="border-b border-gray-100">
+                        <td className="p-3 font-black text-gray-900">Seat {seatRec.seat_number}</td>
+                        <td className="p-3 font-semibold text-gray-900">
+                          {seatRec.passenger_name || 'Guest / Pending Details'}
+                        </td>
+                        <td className="p-3">
+                          <div>{seatRec.passenger_email || '—'}</div>
+                          <div className="text-gray-400">{seatRec.passenger_phone || ''}</div>
+                        </td>
+                        <td className="p-3 font-bold uppercase text-[10px]">{seatRec.state}</td>
+                        <td className="p-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              seatRec.payment_confirmed
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {seatRec.payment_confirmed ? 'Paid' : 'Unconfirmed'}
+                          </span>
+                        </td>
+                        <td className="p-3 text-right">
+                          <button
+                            type="button"
+                            disabled={seatActionBusy}
+                            onClick={() =>
+                              void handleReleaseSeatRecord(
+                                seatRec.seat_number,
+                                seatRec,
+                                seatRec.payment_confirmed
+                                  ? 'Manual admin release'
+                                  : 'Removed by admin — payment not confirmed'
+                              )
+                            }
+                            className={`px-3 py-1 rounded-lg font-bold text-[11px] cursor-pointer disabled:opacity-50 ${
+                              seatRec.payment_confirmed
+                                ? 'border border-gray-300 hover:border-black text-gray-700'
+                                : 'bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-red-200'
+                            }`}
+                          >
+                            {seatRec.payment_confirmed ? 'Release' : 'Remove Unpaid Seat'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>

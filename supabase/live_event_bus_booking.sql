@@ -674,8 +674,24 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'Select at least one seat to hold.');
   END IF;
 
-  IF array_length(v_seats, 1) > 20 THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'Maximum 20 seats can be held in a single reservation.');
+  IF array_length(v_seats, 1) > 2 THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Maximum 2 seats can be selected per person.');
+  END IF;
+
+  IF NOT p_replace THEN
+    IF (
+      SELECT COUNT(*) FROM (
+        SELECT seat_number FROM public.event_seat_reservations
+        WHERE event_bus_id = p_event_bus_id
+          AND state = 'HELD'
+          AND hold_token = v_token
+          AND (expires_at IS NULL OR expires_at > NOW())
+        UNION
+        SELECT unnest(v_seats)
+      ) AS combined_seats
+    ) > 2 THEN
+      RETURN jsonb_build_object('ok', false, 'error', 'Maximum 2 seats can be selected per person.');
+    END IF;
   END IF;
 
   SELECT
@@ -969,6 +985,10 @@ BEGIN
 
   IF array_length(v_seats, 1) IS NULL OR array_length(v_seats, 1) = 0 THEN
     RETURN jsonb_build_object('ok', false, 'error', 'No seats selected for checkout.');
+  END IF;
+
+  IF array_length(v_seats, 1) > 2 THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Maximum 2 seats can be booked per person.');
   END IF;
 
   SELECT
@@ -1533,6 +1553,38 @@ BEGIN
     SET status = 'cancelled'
     WHERE event_bus_id = p_event_bus_id AND seat_number = v_seat AND status = 'valid';
 
+    IF v_existing IS NOT NULL AND v_existing.booking_id IS NOT NULL THEN
+      UPDATE public.bookings
+      SET seat_numbers = COALESCE(
+            ARRAY(SELECT x FROM unnest(COALESCE(seat_numbers, ARRAY[]::TEXT[])) AS x WHERE upper(x) <> v_seat),
+            ARRAY[]::TEXT[]
+          ),
+          ticket_count = GREATEST(0, COALESCE(array_length(
+            ARRAY(SELECT x FROM unnest(COALESCE(seat_numbers, ARRAY[]::TEXT[])) AS x WHERE upper(x) <> v_seat),
+            1
+          ), 0)),
+          guests = GREATEST(1, COALESCE(array_length(
+            ARRAY(SELECT x FROM unnest(COALESCE(seat_numbers, ARRAY[]::TEXT[])) AS x WHERE upper(x) <> v_seat),
+            1
+          ), 1)),
+          status = CASE
+            WHEN COALESCE(array_length(
+              ARRAY(SELECT x FROM unnest(COALESCE(seat_numbers, ARRAY[]::TEXT[])) AS x WHERE upper(x) <> v_seat),
+              1
+            ), 0) = 0 AND COALESCE(payment_status, 'pending') <> 'paid' THEN 'cancelled'::public.booking_status
+            ELSE status
+          END,
+          payment_status = CASE
+            WHEN COALESCE(array_length(
+              ARRAY(SELECT x FROM unnest(COALESCE(seat_numbers, ARRAY[]::TEXT[])) AS x WHERE upper(x) <> v_seat),
+              1
+            ), 0) = 0 AND COALESCE(payment_status, 'pending') = 'pending' THEN 'cancelled'
+            ELSE payment_status
+          END,
+          updated_at = NOW()
+      WHERE id = v_existing.booking_id;
+    END IF;
+
     v_new_state := 'AVAILABLE';
   ELSIF v_action = 'block' THEN
     v_new_state := 'UNAVAILABLE';
@@ -1804,6 +1856,27 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'Select at least one seat.');
   END IF;
 
+  IF array_length(v_seats, 1) > 2 THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Maximum 2 seats can be selected per person.');
+  END IF;
+
+  IF NOT p_replace THEN
+    IF (
+      SELECT COUNT(*) FROM (
+        SELECT seat_number FROM public.trip_seat_reservations
+        WHERE scope_key = v_scope
+          AND coach_preset = v_preset
+          AND state = 'HELD'
+          AND hold_token = v_token
+          AND (expires_at IS NULL OR expires_at > NOW())
+        UNION
+        SELECT unnest(v_seats)
+      ) AS combined_seats
+    ) > 2 THEN
+      RETURN jsonb_build_object('ok', false, 'error', 'Maximum 2 seats can be selected per person.');
+    END IF;
+  END IF;
+
   FOREACH v_seat IN ARRAY v_seats LOOP
     PERFORM pg_advisory_xact_lock(hashtext(v_scope || ':' || v_preset || ':' || v_seat));
   END LOOP;
@@ -1919,6 +1992,10 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'No seats provided.');
   END IF;
 
+  IF array_length(v_seats, 1) > 2 THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Maximum 2 seats can be booked per person.');
+  END IF;
+
   FOREACH v_seat IN ARRAY v_seats LOOP
     PERFORM pg_advisory_xact_lock(hashtext(v_scope || ':' || v_preset || ':' || v_seat));
   END LOOP;
@@ -2012,11 +2089,233 @@ BEGIN
 END;
 $$;
 
+-- Admin: inspect active trip/default-coach seat reservations (including booking/payment linkage)
+CREATE OR REPLACE FUNCTION public.admin_get_trip_seat_reservations(
+  p_scope_key TEXT,
+  p_coach_preset TEXT DEFAULT '2+1_vip'
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_scope TEXT := trim(COALESCE(p_scope_key, ''));
+  v_preset TEXT := trim(COALESCE(p_coach_preset, '2+1_vip'));
+  v_seats JSONB;
+BEGIN
+  IF NOT public.has_role(ARRAY['Super Admin', 'Admin', 'Bookings Manager', 'Customer Support']::public.user_role[]) THEN
+    RAISE EXCEPTION 'Only administrators may inspect seat reservations.' USING ERRCODE = '42501';
+  END IF;
+
+  DELETE FROM public.trip_seat_reservations
+  WHERE scope_key = v_scope
+    AND coach_preset = v_preset
+    AND state = 'HELD'
+    AND expires_at IS NOT NULL
+    AND expires_at <= NOW();
+
+  SELECT COALESCE(jsonb_agg(
+    jsonb_build_object(
+      'id', r.id,
+      'scope_key', r.scope_key,
+      'coach_preset', r.coach_preset,
+      'seat_number', r.seat_number,
+      'state', r.state,
+      'booking_id', r.booking_id,
+      'user_id', r.user_id,
+      'expires_at', r.expires_at,
+      'created_at', r.created_at
+    ) ORDER BY r.seat_number ASC
+  ), '[]'::jsonb) INTO v_seats
+  FROM public.trip_seat_reservations r
+  WHERE r.scope_key = v_scope
+    AND r.coach_preset = v_preset;
+
+  RETURN jsonb_build_object('ok', true, 'seats', v_seats);
+END;
+$$;
+
+-- Admin: manually release, block, or reserve a seat on a default/trip coach
+CREATE OR REPLACE FUNCTION public.admin_manage_trip_seat(
+  p_scope_key TEXT,
+  p_coach_preset TEXT,
+  p_seat_number TEXT,
+  p_action TEXT,
+  p_reason TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_scope TEXT := trim(COALESCE(p_scope_key, ''));
+  v_preset TEXT := trim(COALESCE(p_coach_preset, '2+1_vip'));
+  v_seat TEXT := upper(trim(COALESCE(p_seat_number, '')));
+  v_action TEXT := lower(trim(COALESCE(p_action, '')));
+  v_new_state TEXT := 'AVAILABLE';
+BEGIN
+  IF NOT public.has_role(ARRAY['Super Admin', 'Admin', 'Bookings Manager']::public.user_role[]) THEN
+    RAISE EXCEPTION 'Only administrators may manage coach seats.' USING ERRCODE = '42501';
+  END IF;
+
+  IF char_length(v_scope) < 3 OR char_length(v_seat) = 0 OR v_action NOT IN ('release', 'block', 'reserve') THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Invalid scope, seat number, or action.');
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtext(v_scope || ':' || v_preset || ':' || v_seat));
+
+  IF v_action = 'release' THEN
+    DELETE FROM public.trip_seat_reservations
+    WHERE scope_key = v_scope
+      AND coach_preset = v_preset
+      AND seat_number = v_seat;
+    v_new_state := 'AVAILABLE';
+  ELSIF v_action = 'block' THEN
+    INSERT INTO public.trip_seat_reservations (scope_key, coach_preset, seat_number, state, hold_token, expires_at)
+    VALUES (v_scope, v_preset, v_seat, 'UNAVAILABLE', NULL, NULL)
+    ON CONFLICT (scope_key, coach_preset, seat_number) WHERE state IN ('HELD', 'BOOKED', 'UNAVAILABLE')
+    DO UPDATE SET state = 'UNAVAILABLE', hold_token = NULL, expires_at = NULL, updated_at = NOW();
+    v_new_state := 'UNAVAILABLE';
+  ELSIF v_action = 'reserve' THEN
+    INSERT INTO public.trip_seat_reservations (scope_key, coach_preset, seat_number, state, hold_token, expires_at)
+    VALUES (v_scope, v_preset, v_seat, 'BOOKED', NULL, NULL)
+    ON CONFLICT (scope_key, coach_preset, seat_number) WHERE state IN ('HELD', 'BOOKED', 'UNAVAILABLE')
+    DO UPDATE SET state = 'BOOKED', hold_token = NULL, expires_at = NULL, updated_at = NOW();
+    v_new_state := 'BOOKED';
+  END IF;
+
+  RETURN jsonb_build_object('ok', true, 'seat_number', v_seat, 'new_state', v_new_state);
+END;
+$$;
+
+-- Admin: release all or selected seats tied to a booking (both event_buses and default trip coaches)
+CREATE OR REPLACE FUNCTION public.admin_release_booking_seats(
+  p_booking_id UUID,
+  p_seat_numbers TEXT[] DEFAULT NULL,
+  p_cancel_booking BOOLEAN DEFAULT true,
+  p_reason TEXT DEFAULT 'Admin released seats for unconfirmed payment'
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_booking RECORD;
+  v_target_seats TEXT[];
+  v_remaining_seats TEXT[];
+  v_released_event INTEGER := 0;
+  v_released_trip INTEGER := 0;
+  v_scope TEXT;
+BEGIN
+  IF NOT public.has_role(ARRAY['Super Admin', 'Admin', 'Bookings Manager', 'Customer Support']::public.user_role[]) THEN
+    RAISE EXCEPTION 'Only administrators may release booking seats.' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT * INTO v_booking FROM public.bookings WHERE id = p_booking_id FOR UPDATE;
+  IF v_booking IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Booking not found.');
+  END IF;
+
+  IF p_seat_numbers IS NOT NULL AND array_length(p_seat_numbers, 1) > 0 THEN
+    SELECT ARRAY(
+      SELECT DISTINCT upper(trim(x))
+      FROM unnest(p_seat_numbers) AS x
+      WHERE char_length(trim(COALESCE(x, ''))) > 0
+    ) INTO v_target_seats;
+  ELSE
+    v_target_seats := COALESCE(v_booking.seat_numbers, ARRAY[]::TEXT[]);
+  END IF;
+
+  -- Release event_seat_reservations linked by booking_id, hold_token, or (event_bus_id + seat_numbers)
+  WITH del_event AS (
+    DELETE FROM public.event_seat_reservations
+    WHERE (
+      booking_id = p_booking_id
+      OR (v_booking.hold_token IS NOT NULL AND hold_token = v_booking.hold_token)
+      OR (v_booking.event_bus_id IS NOT NULL AND event_bus_id = v_booking.event_bus_id AND array_length(v_target_seats, 1) > 0 AND upper(seat_number) = ANY(v_target_seats))
+    )
+    AND (array_length(v_target_seats, 1) IS NULL OR upper(seat_number) = ANY(v_target_seats))
+    RETURNING event_id, event_bus_id, seat_number, state
+  ),
+  logged AS (
+    INSERT INTO public.seat_audit_logs (
+      event_id, event_bus_id, seat_number, action, previous_state, new_state, actor_user_id, actor_role, reason, metadata
+    )
+    SELECT event_id, event_bus_id, seat_number, 'admin_release', state, 'AVAILABLE', auth.uid(), 'admin',
+           COALESCE(NULLIF(trim(p_reason), ''), 'Admin released unpaid booking seat'),
+           jsonb_build_object('booking_id', p_booking_id)
+    FROM del_event
+  )
+  SELECT COUNT(*) INTO v_released_event FROM del_event;
+
+  -- Cancel matching tickets if any
+  UPDATE public.event_tickets
+  SET status = 'cancelled'
+  WHERE booking_id = p_booking_id
+    AND status = 'valid'
+    AND (array_length(v_target_seats, 1) IS NULL OR upper(seat_number) = ANY(v_target_seats));
+
+  -- Release trip_seat_reservations linked by booking_id, hold_token, or event:<event_id> scope
+  v_scope := CASE WHEN v_booking.event_id IS NOT NULL THEN 'event:' || v_booking.event_id::text ELSE NULL END;
+  WITH del_trip AS (
+    DELETE FROM public.trip_seat_reservations
+    WHERE (
+      booking_id = p_booking_id
+      OR (v_booking.hold_token IS NOT NULL AND hold_token = v_booking.hold_token)
+      OR (v_scope IS NOT NULL AND scope_key = v_scope AND array_length(v_target_seats, 1) > 0 AND upper(seat_number) = ANY(v_target_seats))
+    )
+    AND (array_length(v_target_seats, 1) IS NULL OR upper(seat_number) = ANY(v_target_seats))
+    RETURNING 1
+  )
+  SELECT COUNT(*) INTO v_released_trip FROM del_trip;
+
+  IF array_length(v_target_seats, 1) > 0 AND v_booking.seat_numbers IS NOT NULL THEN
+    SELECT ARRAY(
+      SELECT x FROM unnest(v_booking.seat_numbers) AS x
+      WHERE NOT (upper(x) = ANY(v_target_seats))
+    ) INTO v_remaining_seats;
+  ELSE
+    v_remaining_seats := ARRAY[]::TEXT[];
+  END IF;
+
+  UPDATE public.bookings
+  SET seat_numbers = v_remaining_seats,
+      ticket_count = GREATEST(0, COALESCE(array_length(v_remaining_seats, 1), 0)),
+      guests = CASE
+        WHEN COALESCE(array_length(v_remaining_seats, 1), 0) > 0 THEN array_length(v_remaining_seats, 1)
+        ELSE guests
+      END,
+      status = CASE
+        WHEN p_cancel_booking AND COALESCE(array_length(v_remaining_seats, 1), 0) = 0 THEN 'cancelled'::public.booking_status
+        ELSE status
+      END,
+      payment_status = CASE
+        WHEN p_cancel_booking AND COALESCE(array_length(v_remaining_seats, 1), 0) = 0 AND COALESCE(payment_status, 'pending') = 'pending' THEN 'cancelled'
+        ELSE payment_status
+      END,
+      updated_at = NOW()
+  WHERE id = p_booking_id;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'released_event_seats', COALESCE(v_released_event, 0),
+    'released_trip_seats', COALESCE(v_released_trip, 0),
+    'remaining_seats', to_jsonb(COALESCE(v_remaining_seats, ARRAY[]::TEXT[]))
+  );
+END;
+$$;
+
 GRANT EXECUTE ON FUNCTION public.get_trip_booking_seats(TEXT, TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.hold_trip_seats(TEXT, TEXT, TEXT[], TEXT, BOOLEAN) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.release_trip_seats(TEXT, TEXT, TEXT, TEXT[]) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.confirm_trip_seats(TEXT, TEXT, TEXT[], TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rollback_trip_seats(TEXT, TEXT, TEXT[], TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_get_trip_seat_reservations(TEXT, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_manage_trip_seat(TEXT, TEXT, TEXT, TEXT, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_release_booking_seats(UUID, TEXT[], BOOLEAN, TEXT) TO authenticated;
 
 ALTER TABLE public.trip_seat_status_public REPLICA IDENTITY FULL;
 DO $$

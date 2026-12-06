@@ -153,6 +153,9 @@ class SeatReservationEngine {
     const eb = this.eventBuses.get(eventBusId);
     if (!eb) return { ok: false, error: 'Bus not found' };
     const normalized = [...new Set(seatNumbers.map((s) => s.trim().toUpperCase()))].sort();
+    if (normalized.length > 2) {
+      return { ok: false, error: 'Maximum 2 seats can be selected per person.' };
+    }
 
     return this.withSeatLocks(eventBusId, normalized, async () => {
       // Simulate real async network/transaction overlap inside lock
@@ -446,18 +449,23 @@ describe('Live Event Interactive Bus Seat Reservation System', () => {
     assert.equal(singleHold.total_amount, 2700);
     await engine.releaseSeats('eb-1', 'user_single_token');
 
-    // Multi-seat (1 VIP 1A = 3200 + 2 Standard 3B, 3C = 2700 each -> 8600 total)
-    const multiHold = await engine.holdSeats('eb-1', ['1A', '3B', '3C'], 'user_multi_token');
+    // Reject >2 seats per person
+    const overLimitHold = await engine.holdSeats('eb-1', ['1A', '3B', '3C'], 'user_multi_token');
+    assert.equal(overLimitHold.ok, false);
+    assert.match(overLimitHold.error || '', /maximum 2 seats/i);
+
+    // Multi-seat up to 2 seats (1 VIP 1A = 3200 + 1 Standard 3B = 2700 -> 5900 total)
+    const multiHold = await engine.holdSeats('eb-1', ['1A', '3B'], 'user_multi_token');
     assert.equal(multiHold.ok, true);
-    assert.equal(multiHold.total_amount, 8600);
+    assert.equal(multiHold.total_amount, 5900);
 
-    const prep = await engine.prepareCheckout('eb-1', ['1A', '3B', '3C'], 'user_multi_token', 'idem-multi-1');
+    const prep = await engine.prepareCheckout('eb-1', ['1A', '3B'], 'user_multi_token', 'idem-multi-1');
     assert.equal(prep.ok, true);
-    assert.equal(prep.expectedAmount, 8600);
+    assert.equal(prep.expectedAmount, 5900);
 
-    const paid = await engine.confirmPayment(prep.paymentReference!, 8600);
+    const paid = await engine.confirmPayment(prep.paymentReference!, 5900);
     assert.equal(paid.ok, true);
-    assert.equal(paid.tickets?.length, 3);
+    assert.equal(paid.tickets?.length, 2);
     assert.equal(engine.reservations.get('eb-1::1A')?.state, 'BOOKED');
   });
 

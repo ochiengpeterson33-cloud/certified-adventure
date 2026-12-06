@@ -468,11 +468,16 @@ app.post('/api/event-booking/seats/hold', async (req, res) => {
   const eventId = typeof body.eventId === 'string' ? body.eventId.trim() : '';
   const eventBusId = typeof body.eventBusId === 'string' ? body.eventBusId.trim() : '';
   const holdToken = typeof body.holdToken === 'string' ? body.holdToken.trim() : '';
-  const seatNumbers = Array.isArray(body.seatNumbers) ? body.seatNumbers.map((s) => String(s)) : [];
+  const seatNumbers = Array.isArray(body.seatNumbers)
+    ? [...new Set(body.seatNumbers.map((s) => String(s || '').trim().toUpperCase()).filter(Boolean))].sort()
+    : [];
   const replace = Boolean(body.replace);
 
   if (!eventId || !eventBusId || holdToken.length < 8) {
     return res.status(400).json({ ok: false, error: 'Invalid seat hold request parameters.' });
+  }
+  if (seatNumbers.length > 2) {
+    return res.status(400).json({ ok: false, error: 'Maximum 2 seats can be selected per person.' });
   }
 
   const clientIp = req.ip || 'unknown';
@@ -545,7 +550,9 @@ app.post('/api/event-booking/checkout/init', async (req, res) => {
   const eventId = typeof body.eventId === 'string' ? body.eventId.trim() : '';
   const eventBusId = typeof body.eventBusId === 'string' ? body.eventBusId.trim() : '';
   const holdToken = typeof body.holdToken === 'string' ? body.holdToken.trim() : '';
-  const seatNumbers = Array.isArray(body.seatNumbers) ? body.seatNumbers.map((s) => String(s)) : [];
+  const seatNumbers = Array.isArray(body.seatNumbers)
+    ? [...new Set(body.seatNumbers.map((s) => String(s || '').trim().toUpperCase()).filter(Boolean))].sort()
+    : [];
   const customer = body.customer && typeof body.customer === 'object' ? body.customer : {};
   const provider = ['paystack', 'mpesa', 'instant_checkout'].includes(body.provider)
     ? body.provider
@@ -558,6 +565,9 @@ app.post('/api/event-booking/checkout/init', async (req, res) => {
 
   if (!eventId || !eventBusId || holdToken.length < 8 || seatNumbers.length === 0) {
     return res.status(400).json({ ok: false, error: 'Missing required booking checkout fields.' });
+  }
+  if (seatNumbers.length > 2) {
+    return res.status(400).json({ ok: false, error: 'Maximum 2 seats can be booked per person.' });
   }
 
   try {
@@ -1094,6 +1104,8 @@ app.get('/api/trip-booking/seats', async (req, res) => {
   });
 });
 
+const MAX_SEATS_PER_PERSON = 2;
+
 app.post('/api/trip-booking/seats/hold', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const body = parseBodySafely(req.body);
@@ -1111,8 +1123,11 @@ app.post('/api/trip-booking/seats/hold', async (req, res) => {
   if (!scopeKey || holdToken.length < 8) {
     return res.status(400).json({ ok: false, error: 'Invalid trip seat hold request.' });
   }
-  if (seatNumbers.length > 20) {
-    return res.status(400).json({ ok: false, error: 'Maximum 20 seats can be selected at once.' });
+  if (seatNumbers.length > MAX_SEATS_PER_PERSON) {
+    return res.status(400).json({
+      ok: false,
+      error: `Maximum ${MAX_SEATS_PER_PERSON} seats can be selected per person.`,
+    });
   }
 
   const clientIp = req.ip || 'unknown';
@@ -1152,6 +1167,18 @@ app.post('/api/trip-booking/seats/hold', async (req, res) => {
         if (entry?.state === 'HELD' && entry.holdToken === holdToken && !seatNumbers.includes(seatNum)) {
           delete bucket[seatNum];
         }
+      }
+    } else {
+      const existingHeld = Object.entries(bucket)
+        .filter(([, entry]) => entry?.state === 'HELD' && entry.holdToken === holdToken)
+        .map(([seatNum]) => seatNum);
+      const combinedCount = new Set([...existingHeld, ...seatNumbers]).size;
+      if (combinedCount > MAX_SEATS_PER_PERSON) {
+        return {
+          ok: false,
+          seat_states: serializeTripBucket(bucketKey, holdToken),
+          error: `Maximum ${MAX_SEATS_PER_PERSON} seats can be selected per person.`,
+        };
       }
     }
 
@@ -1269,11 +1296,19 @@ app.post('/api/trip-booking/seats/confirm', async (req, res) => {
   const seatNumbers = Array.isArray(body.seatNumbers)
     ? [...new Set(body.seatNumbers.map((s) => String(s).trim().toUpperCase()).filter(Boolean))].sort()
     : [];
+  const customer = body.customer && typeof body.customer === 'object' ? body.customer : {};
 
   if (!scopeKey || holdToken.length < 8 || seatNumbers.length === 0) {
     return res.status(400).json({ ok: false, error: 'Missing required seat confirmation fields.' });
   }
+  if (seatNumbers.length > MAX_SEATS_PER_PERSON) {
+    return res.status(400).json({
+      ok: false,
+      error: `Maximum ${MAX_SEATS_PER_PERSON} seats can be booked per person.`,
+    });
+  }
 
+  let confirmedUserId = null;
   if (PROXY_CONFIGURED) {
     try {
       const callerAuth = await validateCallerBearerToken(req.headers.authorization || null);
@@ -1284,6 +1319,7 @@ app.post('/api/trip-booking/seats/confirm', async (req, res) => {
           error: 'Your previous session expired. Please sign in again to complete your booking.',
         });
       }
+      confirmedUserId = callerAuth.user?.id || null;
 
       const rpcRes = await supabaseRpc(
         'confirm_trip_seats',
@@ -1338,8 +1374,20 @@ app.post('/api/trip-booking/seats/confirm', async (req, res) => {
     }
 
     const bookedAt = new Date().toISOString();
+    const passengerName = typeof customer.full_name === 'string' ? customer.full_name.trim().slice(0, 120) : null;
+    const passengerEmail = typeof customer.email === 'string' ? customer.email.trim().slice(0, 160) : null;
+    const passengerPhone = typeof customer.phone === 'string' ? customer.phone.trim().slice(0, 40) : null;
     for (const seat of seatNumbers) {
-      bucket[seat] = { state: 'BOOKED', holdToken: null, expiresAtMs: null, bookedAt };
+      bucket[seat] = {
+        state: 'BOOKED',
+        holdToken: null,
+        expiresAtMs: null,
+        bookedAt,
+        userId: confirmedUserId,
+        passengerName: passengerName || null,
+        passengerEmail: passengerEmail || null,
+        passengerPhone: passengerPhone || null,
+      };
     }
     persistTripSeatStore();
 
@@ -1411,6 +1459,474 @@ app.post('/api/trip-booking/seats/rollback', async (req, res) => {
   });
 
   return res.json({ ok: true });
+});
+
+// ============================================================================
+// ADMIN SEAT INSPECTION & UNCONFIRMED PAYMENT SEAT RELEASE ENDPOINTS
+// Strictly verified against Supabase Auth + profiles.role
+// ============================================================================
+const ADMIN_BOOKING_ROLES = new Set(['Super Admin', 'Admin', 'Bookings Manager', 'Customer Support']);
+
+async function requireAdminCaller(req, res) {
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ') || authHeader.length >= 4096) {
+    res.status(401).json({ ok: false, error: 'Authentication required.' });
+    return null;
+  }
+  const token = authHeader.slice(7).trim();
+  if (!token || token === SUPABASE_ANON_KEY) {
+    res.status(401).json({ ok: false, error: 'Valid user session required.' });
+    return null;
+  }
+  if (!PROXY_CONFIGURED) {
+    res.status(503).json({ ok: false, error: 'Supabase connection is not configured.' });
+    return null;
+  }
+
+  try {
+    const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+    });
+    if (!userRes.ok) {
+      res.status(401).json({ ok: false, error: 'Session expired or invalid. Please sign in again.' });
+      return null;
+    }
+    const user = await userRes.json().catch(() => null);
+    if (!user?.id) {
+      res.status(401).json({ ok: false, error: 'Invalid user session.' });
+      return null;
+    }
+
+    const profileRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/profiles?select=role&id=eq.${encodeURIComponent(user.id)}&limit=1`,
+      {
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+      }
+    );
+    const profiles = profileRes.ok ? await profileRes.json().catch(() => []) : [];
+    const role = profiles?.[0]?.role;
+    if (!ADMIN_BOOKING_ROLES.has(role)) {
+      res.status(403).json({ ok: false, error: 'Administrator privileges required.' });
+      return null;
+    }
+
+    return { user, role, authHeader: `Bearer ${token}` };
+  } catch {
+    res.status(502).json({ ok: false, error: 'Failed to verify administrator permissions.' });
+    return null;
+  }
+}
+
+async function supabaseAdminRest(relativePath, method, authHeader, bodyPayload = undefined) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${relativePath}`, {
+      method,
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: authHeader,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Prefer: 'return=representation',
+      },
+      body: bodyPayload !== undefined ? JSON.stringify(bodyPayload) : undefined,
+      signal: controller.signal,
+    });
+    const text = await res.text();
+    let parsed = null;
+    try {
+      parsed = text ? JSON.parse(text) : null;
+    } catch {
+      parsed = null;
+    }
+    if (!res.ok) {
+      const err = new Error(parsed?.message || `Supabase REST ${method} failed (${res.status})`);
+      err.status = res.status;
+      err.code = parsed?.code;
+      throw err;
+    }
+    return parsed;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function readTripStoreSeats(scopeKey, coachPreset) {
+  const bucketKey = `${scopeKey}::${coachPreset}`;
+  purgeExpiredTripHolds(bucketKey);
+  const bucket = tripSeatStore[bucketKey] || {};
+  const seats = [];
+  for (const [seatNum, entry] of Object.entries(bucket)) {
+    if (!entry?.state) continue;
+    seats.push({
+      scope_key: scopeKey,
+      coach_preset: coachPreset,
+      seat_number: seatNum,
+      state: entry.state,
+      expires_at: entry.expiresAtMs ? new Date(entry.expiresAtMs).toISOString() : null,
+      created_at: entry.bookedAt || null,
+      user_id: entry.userId || null,
+      passenger_name: entry.passengerName || null,
+      passenger_email: entry.passengerEmail || null,
+      passenger_phone: entry.passengerPhone || null,
+    });
+  }
+  return seats;
+}
+
+app.get('/api/admin/trip-seats', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const admin = await requireAdminCaller(req, res);
+  if (!admin) return;
+
+  const scopeKey = typeof req.query?.scopeKey === 'string' ? req.query.scopeKey.trim().slice(0, 180) : '';
+  const coachPreset =
+    typeof req.query?.coachPreset === 'string' && req.query.coachPreset.trim()
+      ? req.query.coachPreset.trim().slice(0, 64)
+      : '2+1_vip';
+
+  if (!scopeKey) {
+    return res.status(400).json({ ok: false, error: 'Missing scopeKey parameter.' });
+  }
+
+  let dbSeats = null;
+  try {
+    const rpcRes = await supabaseRpc(
+      'admin_get_trip_seat_reservations',
+      { p_scope_key: scopeKey, p_coach_preset: coachPreset },
+      admin.authHeader
+    );
+    if (rpcRes?.ok && Array.isArray(rpcRes.seats)) {
+      dbSeats = rpcRes.seats;
+    }
+  } catch (err) {
+    if (isMissingTripRpc(err)) {
+      try {
+        const restRows = await supabaseAdminRest(
+          `trip_seat_reservations?select=id,scope_key,coach_preset,seat_number,state,booking_id,user_id,expires_at,created_at&scope_key=eq.${encodeURIComponent(
+            scopeKey
+          )}&coach_preset=eq.${encodeURIComponent(coachPreset)}&order=seat_number.asc`,
+          'GET',
+          admin.authHeader
+        );
+        if (Array.isArray(restRows)) {
+          const now = Date.now();
+          dbSeats = restRows.filter(
+            (r) => !(r.state === 'HELD' && r.expires_at && new Date(r.expires_at).getTime() <= now)
+          );
+        }
+      } catch (restErr) {
+        if (!isMissingTripRpc(restErr)) {
+          return res.status(restErr.status || 502).json({ ok: false, error: restErr.message });
+        }
+      }
+    } else {
+      return res.status(err.status || 502).json({ ok: false, error: err.message || 'Failed to load seats.' });
+    }
+  }
+
+  const localSeats = await withTripSeatLock(`${scopeKey}::${coachPreset}`, async () => {
+    const seats = readTripStoreSeats(scopeKey, coachPreset);
+    persistTripSeatStore();
+    return seats;
+  });
+
+  // Merge DB seats (authoritative when present) with local fallback store entries
+  const mergedMap = new Map();
+  for (const s of localSeats) {
+    mergedMap.set(String(s.seat_number).toUpperCase(), s);
+  }
+  if (Array.isArray(dbSeats)) {
+    for (const s of dbSeats) {
+      const k = String(s.seat_number).toUpperCase();
+      const prev = mergedMap.get(k) || {};
+      mergedMap.set(k, { ...prev, ...s, seat_number: k });
+    }
+  }
+
+  return res.json({
+    ok: true,
+    seats: Array.from(mergedMap.values()).sort((a, b) => a.seat_number.localeCompare(b.seat_number)),
+  });
+});
+
+app.post('/api/admin/trip-seats/manage', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const admin = await requireAdminCaller(req, res);
+  if (!admin) return;
+
+  const body = parseBodySafely(req.body);
+  const scopeKey = typeof body.scopeKey === 'string' ? body.scopeKey.trim().slice(0, 180) : '';
+  const coachPreset =
+    typeof body.coachPreset === 'string' && body.coachPreset.trim()
+      ? body.coachPreset.trim().slice(0, 64)
+      : '2+1_vip';
+  const action = typeof body.action === 'string' ? body.action.trim().toLowerCase() : '';
+  const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 240) : '';
+  const seatNumbers = Array.isArray(body.seatNumbers)
+    ? [...new Set(body.seatNumbers.map((s) => String(s).trim().toUpperCase()).filter(Boolean))]
+    : typeof body.seatNumber === 'string' && body.seatNumber.trim()
+    ? [body.seatNumber.trim().toUpperCase()]
+    : [];
+
+  if (!scopeKey || seatNumbers.length === 0 || !['release', 'block', 'reserve'].includes(action)) {
+    return res.status(400).json({ ok: false, error: 'Invalid scopeKey, seatNumbers, or action.' });
+  }
+
+  if (action !== 'release' && !['Super Admin', 'Admin', 'Bookings Manager'].includes(admin.role)) {
+    return res.status(403).json({ ok: false, error: 'Insufficient privileges to block or reserve seats.' });
+  }
+
+  // Always update local fallback store immediately so local cache cannot block released seats
+  const bucketKey = `${scopeKey}::${coachPreset}`;
+  await withTripSeatLock(bucketKey, async () => {
+    if (!tripSeatStore[bucketKey]) tripSeatStore[bucketKey] = {};
+    const bucket = tripSeatStore[bucketKey];
+    for (const seat of seatNumbers) {
+      if (action === 'release') {
+        delete bucket[seat];
+      } else if (action === 'block') {
+        bucket[seat] = { state: 'UNAVAILABLE', holdToken: null, expiresAtMs: null, adminNote: reason || 'Blocked by admin' };
+      } else if (action === 'reserve') {
+        bucket[seat] = {
+          state: 'BOOKED',
+          holdToken: null,
+          expiresAtMs: null,
+          bookedAt: new Date().toISOString(),
+          adminNote: reason || 'Manual admin reservation',
+        };
+      }
+    }
+    if (Object.keys(bucket).length === 0) {
+      delete tripSeatStore[bucketKey];
+    }
+    persistTripSeatStore();
+  });
+
+  // Propagate to Supabase if configured
+  for (const seat of seatNumbers) {
+    try {
+      await supabaseRpc(
+        'admin_manage_trip_seat',
+        {
+          p_scope_key: scopeKey,
+          p_coach_preset: coachPreset,
+          p_seat_number: seat,
+          p_action: action,
+          p_reason: reason || null,
+        },
+        admin.authHeader
+      );
+    } catch (err) {
+      if (isMissingTripRpc(err)) {
+        try {
+          if (action === 'release') {
+            await supabaseAdminRest(
+              `trip_seat_reservations?scope_key=eq.${encodeURIComponent(scopeKey)}&coach_preset=eq.${encodeURIComponent(
+                coachPreset
+              )}&seat_number=eq.${encodeURIComponent(seat)}`,
+              'DELETE',
+              admin.authHeader
+            );
+          } else {
+            const targetState = action === 'block' ? 'UNAVAILABLE' : 'BOOKED';
+            await supabaseAdminRest(
+              `trip_seat_reservations?scope_key=eq.${encodeURIComponent(scopeKey)}&coach_preset=eq.${encodeURIComponent(
+                coachPreset
+              )}&seat_number=eq.${encodeURIComponent(seat)}`,
+              'DELETE',
+              admin.authHeader
+            ).catch(() => {});
+            await supabaseAdminRest('trip_seat_reservations', 'POST', admin.authHeader, {
+              scope_key: scopeKey,
+              coach_preset: coachPreset,
+              seat_number: seat,
+              state: targetState,
+              user_id: admin.user.id,
+              hold_token: null,
+              expires_at: null,
+            });
+          }
+        } catch (restErr) {
+          if (!isMissingTripRpc(restErr)) {
+            return res.status(restErr.status || 502).json({ ok: false, error: restErr.message });
+          }
+        }
+      } else {
+        return res.status(err.status || 502).json({ ok: false, error: err.message || 'Failed to update seat.' });
+      }
+    }
+  }
+
+  return res.json({
+    ok: true,
+    action,
+    seat_numbers: seatNumbers,
+    new_state: action === 'release' ? 'AVAILABLE' : action === 'block' ? 'UNAVAILABLE' : 'BOOKED',
+  });
+});
+
+app.post('/api/admin/bookings/release-seats', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const admin = await requireAdminCaller(req, res);
+  if (!admin) return;
+
+  const body = parseBodySafely(req.body);
+  const bookingId = typeof body.bookingId === 'string' ? body.bookingId.trim() : '';
+  const eventBusId = typeof body.eventBusId === 'string' ? body.eventBusId.trim() : '';
+  const eventId = typeof body.eventId === 'string' ? body.eventId.trim() : '';
+  const cancelBooking = body.cancelBooking !== false;
+  const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 240) : 'Admin released unconfirmed seats';
+  const seatNumbers = Array.isArray(body.seatNumbers)
+    ? [...new Set(body.seatNumbers.map((s) => String(s).trim().toUpperCase()).filter(Boolean))]
+    : [];
+  const scopeKeys = Array.isArray(body.scopeKeys)
+    ? [...new Set(body.scopeKeys.map((s) => String(s).trim()).filter(Boolean))]
+    : [];
+  const coachPresets = Array.isArray(body.coachPresets) && body.coachPresets.length > 0
+    ? [...new Set(body.coachPresets.map((s) => String(s).trim()).filter(Boolean))]
+    : ['2+1_vip', '2+2_diagram_38'];
+
+  let releasedLocal = 0;
+
+  // 1. Always release matching seats in local fallback tripSeatStore
+  for (const scopeKey of scopeKeys) {
+    for (const preset of coachPresets) {
+      const bucketKey = `${scopeKey}::${preset}`;
+      releasedLocal += await withTripSeatLock(bucketKey, async () => {
+        const bucket = tripSeatStore[bucketKey];
+        if (!bucket) return 0;
+        let count = 0;
+        const targets = seatNumbers.length > 0 ? seatNumbers : Object.keys(bucket);
+        for (const seat of targets) {
+          if (bucket[seat]) {
+            delete bucket[seat];
+            count += 1;
+          }
+        }
+        if (Object.keys(bucket).length === 0) {
+          delete tripSeatStore[bucketKey];
+        }
+        if (count > 0) persistTripSeatStore();
+        return count;
+      });
+    }
+  }
+
+  // 2. Execute atomic Supabase RPC if available, else direct admin REST fallbacks
+  let dbResult = null;
+  if (bookingId) {
+    try {
+      dbResult = await supabaseRpc(
+        'admin_release_booking_seats',
+        {
+          p_booking_id: bookingId,
+          p_seat_numbers: seatNumbers.length > 0 ? seatNumbers : null,
+          p_cancel_booking: cancelBooking,
+          p_reason: reason,
+        },
+        admin.authHeader
+      );
+    } catch (err) {
+      if (!isMissingTripRpc(err)) {
+        return res.status(err.status || 502).json({ ok: false, error: err.message || 'Failed to release seats.' });
+      }
+      // Fallback: release event_seat_reservations / trip_seat_reservations / event_tickets directly via admin REST
+      if (eventBusId && eventId && seatNumbers.length > 0) {
+        for (const seat of seatNumbers) {
+          await supabaseRpc(
+            'admin_manage_event_seat',
+            {
+              p_event_id: eventId,
+              p_event_bus_id: eventBusId,
+              p_seat_number: seat,
+              p_action: 'release',
+              p_reason: reason,
+            },
+            admin.authHeader
+          ).catch(() => {});
+        }
+      }
+      if (seatNumbers.length > 0) {
+        const seatFilter = seatNumbers.map((s) => encodeURIComponent(s)).join(',');
+        await supabaseAdminRest(
+          `event_seat_reservations?booking_id=eq.${encodeURIComponent(bookingId)}&seat_number=in.(${seatFilter})`,
+          'DELETE',
+          admin.authHeader
+        ).catch(() => {});
+        await supabaseAdminRest(
+          `trip_seat_reservations?booking_id=eq.${encodeURIComponent(bookingId)}&seat_number=in.(${seatFilter})`,
+          'DELETE',
+          admin.authHeader
+        ).catch(() => {});
+        await supabaseAdminRest(
+          `event_tickets?booking_id=eq.${encodeURIComponent(bookingId)}&seat_number=in.(${seatFilter})`,
+          'PATCH',
+          admin.authHeader,
+          { status: 'cancelled' }
+        ).catch(() => {});
+      } else {
+        await supabaseAdminRest(
+          `event_seat_reservations?booking_id=eq.${encodeURIComponent(bookingId)}`,
+          'DELETE',
+          admin.authHeader
+        ).catch(() => {});
+        await supabaseAdminRest(
+          `trip_seat_reservations?booking_id=eq.${encodeURIComponent(bookingId)}`,
+          'DELETE',
+          admin.authHeader
+        ).catch(() => {});
+        await supabaseAdminRest(
+          `event_tickets?booking_id=eq.${encodeURIComponent(bookingId)}`,
+          'PATCH',
+          admin.authHeader,
+          { status: 'cancelled' }
+        ).catch(() => {});
+      }
+      for (const scopeKey of scopeKeys) {
+        for (const seat of seatNumbers) {
+          await supabaseAdminRest(
+            `trip_seat_reservations?scope_key=eq.${encodeURIComponent(scopeKey)}&seat_number=eq.${encodeURIComponent(seat)}`,
+            'DELETE',
+            admin.authHeader
+          ).catch(() => {});
+        }
+      }
+    }
+  } else {
+    for (const scopeKey of scopeKeys) {
+      for (const preset of coachPresets) {
+        for (const seat of seatNumbers) {
+          await supabaseRpc(
+            'admin_manage_trip_seat',
+            {
+              p_scope_key: scopeKey,
+              p_coach_preset: preset,
+              p_seat_number: seat,
+              p_action: 'release',
+              p_reason: reason,
+            },
+            admin.authHeader
+          ).catch(() => {});
+        }
+      }
+    }
+  }
+
+  return res.json({
+    ok: true,
+    released_local: releasedLocal,
+    db: dbResult,
+  });
 });
 
 // ============================================================================
