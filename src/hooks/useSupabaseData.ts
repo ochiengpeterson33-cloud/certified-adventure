@@ -1,6 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { useEffect, useState, type CSSProperties } from 'react';
+import {
+  parseSocialLinksConfig,
+  SocialLinksConfig,
+} from '../lib/socialLinks';
 
 // ============================================================================
 // Server Micro-Cache Proxy Detection (Cloud Run Express /api/public/*)
@@ -263,6 +267,55 @@ export function useWebsiteSettings() {
       const { data, error } = await supabase.from('website_settings').select('*').limit(1).maybeSingle();
       if (error && error.code !== 'PGRST116') throw error;
       return data;
+    },
+    staleTime: CMS_STALE_TIME,
+    gcTime: CMS_GC_TIME,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useWebsiteSocialLinks() {
+  return useQuery<SocialLinksConfig>({
+    queryKey: ['website-social-links'],
+    queryFn: async () => {
+      const [proxiedSocial, proxiedSettings] = await Promise.all([
+        fetchFromCmsProxy<any[]>('website-social-links'),
+        fetchFromCmsProxy<any[]>('website_settings'),
+      ]);
+
+      let socialRaw = proxiedSocial && proxiedSocial.length > 0 ? proxiedSocial[0]?.description : null;
+      let settingsRow = proxiedSettings && proxiedSettings.length > 0 ? proxiedSettings[0] : null;
+
+      if (socialRaw === null && !proxiedSocial) {
+        const { data, error } = await supabase
+          .from('categories')
+          .select('description')
+          .eq('slug', 'website-social-links')
+          .maybeSingle();
+        if (error && error.code !== 'PGRST116') throw error;
+        socialRaw = data?.description ?? null;
+      }
+
+      if (settingsRow === null && !proxiedSettings) {
+        const { data, error } = await supabase.from('website_settings').select('*').limit(1).maybeSingle();
+        if (error && error.code !== 'PGRST116') throw error;
+        settingsRow = data ?? null;
+      }
+
+      const fromSocial = parseSocialLinksConfig(socialRaw);
+      const fromSettings = parseSocialLinksConfig(settingsRow);
+
+      return {
+        facebook_url: fromSocial.facebook_url || fromSettings.facebook_url,
+        instagram_url: fromSocial.instagram_url || fromSettings.instagram_url,
+        twitter_url: fromSocial.twitter_url || fromSettings.twitter_url,
+        youtube_url: fromSocial.youtube_url || fromSettings.youtube_url,
+        whatsapp_url: fromSocial.whatsapp_url || fromSettings.whatsapp_url,
+        contact_email: fromSocial.contact_email || fromSettings.contact_email,
+        contact_phone: fromSocial.contact_phone || fromSettings.contact_phone,
+        address: fromSocial.address || fromSettings.address,
+        site_name: fromSocial.site_name || fromSettings.site_name,
+      };
     },
     staleTime: CMS_STALE_TIME,
     gcTime: CMS_GC_TIME,

@@ -1,8 +1,13 @@
 import React from 'react';
-import { Instagram, Facebook, Youtube, Twitter } from 'lucide-react';
+import { Instagram, Facebook, Youtube } from 'lucide-react';
 import { Logo } from './Logo';
 import { useTheme } from '../contexts/ThemeContext';
-import { useHomepageVisibility, DEFAULT_HOMEPAGE_VISIBILITY } from '../hooks/useSupabaseData';
+import {
+  useHomepageVisibility,
+  useWebsiteSocialLinks,
+  DEFAULT_HOMEPAGE_VISIBILITY,
+} from '../hooks/useSupabaseData';
+import { sanitizeSocialUrl } from '../lib/socialLinks';
 
 interface FooterProps {
   onNavigateSection: (sectionId: string) => void;
@@ -12,7 +17,13 @@ interface FooterProps {
 export const Footer: React.FC<FooterProps> = ({ onNavigateSection }) => {
   const { isLight } = useTheme();
   const { data: visibilityData } = useHomepageVisibility();
+  const { data: socialLinks } = useWebsiteSocialLinks();
   const visSections = (visibilityData || DEFAULT_HOMEPAGE_VISIBILITY).sections;
+
+  const instagramHref = sanitizeSocialUrl(socialLinks?.instagram_url);
+  const twitterHref = sanitizeSocialUrl(socialLinks?.twitter_url);
+  const facebookHref = sanitizeSocialUrl(socialLinks?.facebook_url);
+  const youtubeHref = sanitizeSocialUrl(socialLinks?.youtube_url);
 
   return (
     <footer className="bg-gradient-to-b from-transparent via-[#F5F2EC]/30 to-[#F5F2EC]/55 dark:from-transparent dark:via-[#08121B]/35 dark:to-[#08121B]/65 pt-12 sm:pt-16 pb-10 sm:pb-12 relative overflow-hidden transition-colors duration-300">
@@ -26,10 +37,53 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateSection }) => {
               Certified Adventures provides world-class, premium adventure experiences. We turn ordinary trips into extraordinary lifestyle memories.
             </p>
             <div className="flex items-center gap-4">
-              <a href="#" aria-label="Instagram" className="w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"><Instagram className="w-4 h-4" /></a>
-              <a href="#" aria-label="Twitter" className="w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"><Twitter className="w-4 h-4" /></a>
-              <a href="#" aria-label="Facebook" className="w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"><Facebook className="w-4 h-4" /></a>
-              <a href="#" aria-label="YouTube" className="w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"><Youtube className="w-4 h-4" /></a>
+              <a
+                href={instagramHref || '#contact'}
+                target={instagramHref ? '_blank' : undefined}
+                rel={instagramHref ? 'noopener noreferrer' : undefined}
+                onClick={instagramHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
+                aria-label="Instagram"
+                className="w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"
+              >
+                <Instagram className="w-4 h-4" />
+              </a>
+              <a
+                href={twitterHref || '#contact'}
+                target={twitterHref ? '_blank' : undefined}
+                rel={twitterHref ? 'noopener noreferrer' : undefined}
+                onClick={twitterHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
+                aria-label="X (formerly Twitter)"
+                className="group w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"
+              >
+                <span className="w-4 h-4 inline-flex items-center justify-center overflow-hidden">
+                  <img
+                    src="/assets/aistudio/image_d8f15e7f.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="w-full h-full object-contain scale-[1.55] mix-blend-multiply opacity-85 dark:invert dark:mix-blend-screen dark:opacity-95 group-hover:invert group-hover:mix-blend-screen group-hover:opacity-100 pointer-events-none select-none transition-opacity"
+                  />
+                </span>
+              </a>
+              <a
+                href={facebookHref || '#contact'}
+                target={facebookHref ? '_blank' : undefined}
+                rel={facebookHref ? 'noopener noreferrer' : undefined}
+                onClick={facebookHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
+                aria-label="Facebook"
+                className="w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"
+              >
+                <Facebook className="w-4 h-4" />
+              </a>
+              <a
+                href={youtubeHref || '#contact'}
+                target={youtubeHref ? '_blank' : undefined}
+                rel={youtubeHref ? 'noopener noreferrer' : undefined}
+                onClick={youtubeHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
+                aria-label="YouTube"
+                className="w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"
+              >
+                <Youtube className="w-4 h-4" />
+              </a>
             </div>
           </div>
 

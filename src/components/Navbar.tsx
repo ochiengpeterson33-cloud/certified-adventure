@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Logo } from './Logo';
 import { 
   MapPin, Phone, Mail, 
-  Facebook, Instagram, MessageCircle, Twitter,
+  Facebook, Instagram, MessageCircle,
   Search, User, Heart, ShoppingCart, 
   Menu, X, ArrowRight, ChevronDown, LogOut, Shield, UserPlus,
   Sun, Moon, Compass
@@ -15,8 +15,10 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   usePackages,
   useHomepageVisibility,
+  useWebsiteSocialLinks,
   DEFAULT_HOMEPAGE_VISIBILITY,
 } from '../hooks/useSupabaseData';
+import { buildWhatsAppHref, sanitizeSocialUrl } from '../lib/socialLinks';
 
 interface NavbarProps {
   onOpenBookingModal: (destination?: string) => void;
@@ -36,8 +38,17 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
 
   const { data: packages } = usePackages();
   const { data: visibilityData } = useHomepageVisibility();
+  const { data: socialLinks } = useWebsiteSocialLinks();
   const visSections = (visibilityData || DEFAULT_HOMEPAGE_VISIBILITY).sections;
   const featuredPackages = packages?.filter(p => p.active !== false).slice(0, 4) || [];
+
+  const facebookHref = sanitizeSocialUrl(socialLinks?.facebook_url);
+  const instagramHref = sanitizeSocialUrl(socialLinks?.instagram_url);
+  const twitterHref = sanitizeSocialUrl(socialLinks?.twitter_url);
+  const messagesHref = buildWhatsAppHref(socialLinks?.whatsapp_url || socialLinks?.contact_phone);
+  const topBarAddress = socialLinks?.address || 'Nairobi, Kenya';
+  const topBarPhone = socialLinks?.contact_phone || '+254 707630535';
+  const topBarEmail = socialLinks?.contact_email || 'hello@certified.com';
   const hamburgerButtonRef = useRef<HTMLButtonElement>(null);
   const drawerCloseButtonRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
@@ -152,22 +163,63 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
           <div className="flex items-center gap-3 sm:gap-6 min-w-0">
             <div className="flex items-center gap-2 hover:text-[#FF7A00] transition-colors cursor-pointer shrink-0">
               <MapPin className="w-3.5 h-3.5 text-[#FF7A00] shrink-0" />
-              <span className="whitespace-nowrap">Nairobi, Kenya</span>
+              <span className="whitespace-nowrap">{topBarAddress}</span>
             </div>
             <div className="hidden md:flex items-center gap-2 hover:text-[#FF7A00] transition-colors cursor-pointer shrink-0">
               <Phone className="w-3.5 h-3.5 text-[#FF7A00] shrink-0" />
-              <span className="whitespace-nowrap">+254 707630535</span>
+              <span className="whitespace-nowrap">{topBarPhone}</span>
             </div>
             <div className="hidden sm:flex items-center gap-2 hover:text-[#FF7A00] transition-colors cursor-pointer shrink-0">
               <Mail className="w-3.5 h-3.5 text-[#FF7A00] shrink-0" />
-              <span className="whitespace-nowrap">hello@certified.com</span>
+              <span className="whitespace-nowrap">{topBarEmail}</span>
             </div>
           </div>
           <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-            <a href="#" aria-label="Facebook" className="hover:text-[#FF7A00] transition-colors"><Facebook className="w-4 h-4" /></a>
-            <a href="#" aria-label="Instagram" className="hover:text-[#FF7A00] transition-colors"><Instagram className="w-4 h-4" /></a>
-            <a href="#" aria-label="Messages" className="hover:text-[#FF7A00] transition-colors"><MessageCircle className="w-4 h-4" /></a>
-            <a href="#" aria-label="Twitter" className="hover:text-[#FF7A00] transition-colors"><Twitter className="w-4 h-4" /></a>
+            <a
+              href={facebookHref || '#contact'}
+              target={facebookHref ? '_blank' : undefined}
+              rel={facebookHref ? 'noopener noreferrer' : undefined}
+              onClick={facebookHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
+              aria-label="Facebook"
+              className="hover:text-[#FF7A00] transition-colors"
+            >
+              <Facebook className="w-4 h-4" />
+            </a>
+            <a
+              href={instagramHref || '#contact'}
+              target={instagramHref ? '_blank' : undefined}
+              rel={instagramHref ? 'noopener noreferrer' : undefined}
+              onClick={instagramHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
+              aria-label="Instagram"
+              className="hover:text-[#FF7A00] transition-colors"
+            >
+              <Instagram className="w-4 h-4" />
+            </a>
+            <a
+              href={messagesHref || '#contact'}
+              target={messagesHref ? '_blank' : undefined}
+              rel={messagesHref ? 'noopener noreferrer' : undefined}
+              onClick={messagesHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
+              aria-label="Messages"
+              className="hover:text-[#FF7A00] transition-colors"
+            >
+              <MessageCircle className="w-4 h-4" />
+            </a>
+            <a
+              href={twitterHref || '#contact'}
+              target={twitterHref ? '_blank' : undefined}
+              rel={twitterHref ? 'noopener noreferrer' : undefined}
+              onClick={twitterHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
+              aria-label="X (formerly Twitter)"
+              className="group w-4 h-4 inline-flex items-center justify-center overflow-hidden hover:opacity-80 transition-opacity"
+            >
+              <img
+                src="/assets/aistudio/image_d8f15e7f.png"
+                alt=""
+                aria-hidden="true"
+                className="w-full h-full object-contain scale-[1.55] invert mix-blend-screen pointer-events-none select-none"
+              />
+            </a>
           </div>
         </div>
       </div>

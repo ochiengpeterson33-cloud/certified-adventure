@@ -418,6 +418,7 @@ const CMS_RESOURCE_QUERIES = {
   'homepage-merch-theme': 'categories?select=description&slug=eq.homepage-merch-theme&limit=1',
   'homepage-visibility': 'categories?select=description&slug=eq.homepage-visibility&limit=1',
   'auth-page-background': 'categories?select=description&slug=eq.auth-page-background&limit=1',
+  'website-social-links': 'categories?select=description&slug=eq.website-social-links&limit=1',
 };
 
 // ============================================================================

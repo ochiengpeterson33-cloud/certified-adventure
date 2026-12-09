@@ -23,6 +23,11 @@ import {
   invalidateServerCache,
   parseAuthPageThemeConfig,
 } from '../hooks/useSupabaseData';
+import {
+  buildWhatsAppHref,
+  parseSocialLinksConfig,
+  sanitizeSocialUrl,
+} from '../lib/socialLinks';
 
 interface WebsiteSettings {
   id: string;
@@ -34,6 +39,7 @@ interface WebsiteSettings {
   instagram_url: string;
   twitter_url: string;
   youtube_url: string;
+  whatsapp_url: string;
 }
 
 const CONTRAST_PRESETS: { label: string; values: Omit<AuthPageThemeConfig, 'image_url'> }[] = [
@@ -87,22 +93,32 @@ export function SettingsManager() {
   const { isLoading, error } = useQuery({
     queryKey: ['settings'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('website_settings').select('*').limit(1).single();
+      const [{ data, error }, { data: socialCat }] = await Promise.all([
+        supabase.from('website_settings').select('*').limit(1).maybeSingle(),
+        supabase
+          .from('categories')
+          .select('description')
+          .eq('slug', 'website-social-links')
+          .maybeSingle(),
+      ]);
       if (error && error.code !== 'PGRST116') throw error;
 
-      const defaultSettings: WebsiteSettings = {
-        id: '',
-        site_name: 'Certified Adventures',
-        contact_email: 'hello@certifiedadventures.com',
-        contact_phone: '+254 700 000000',
-        address: 'Nairobi, Kenya',
-        facebook_url: '',
-        instagram_url: '',
-        twitter_url: '',
-        youtube_url: '',
+      const fromTable = parseSocialLinksConfig(data);
+      const fromCat = parseSocialLinksConfig(socialCat?.description ?? null);
+
+      const currentSettings: WebsiteSettings = {
+        id: data?.id || '',
+        site_name: fromCat.site_name || fromTable.site_name || 'Certified Adventures',
+        contact_email: fromCat.contact_email || fromTable.contact_email || 'hello@certified.com',
+        contact_phone: fromCat.contact_phone || fromTable.contact_phone || '+254 707630535',
+        address: fromCat.address || fromTable.address || 'Nairobi, Kenya',
+        facebook_url: fromCat.facebook_url || fromTable.facebook_url || '',
+        instagram_url: fromCat.instagram_url || fromTable.instagram_url || '',
+        twitter_url: fromCat.twitter_url || fromTable.twitter_url || '',
+        youtube_url: fromCat.youtube_url || fromTable.youtube_url || '',
+        whatsapp_url: fromCat.whatsapp_url || fromTable.whatsapp_url || '',
       };
 
-      const currentSettings = data || defaultSettings;
       setSettings(currentSettings);
       return currentSettings;
     },
@@ -238,15 +254,121 @@ export function SettingsManager() {
     setSaveError(null);
 
     try {
-      if (settings.id) {
-        const { error } = await supabase.from('website_settings').update(settings).eq('id', settings.id);
-        if (error) throw error;
-      } else {
-        const { data, error } = await supabase.from('website_settings').insert(settings).select().single();
-        if (error) throw error;
-        setSettings(data);
+      const urlFields: { key: keyof WebsiteSettings; label: string }[] = [
+        { key: 'facebook_url', label: 'Facebook URL' },
+        { key: 'instagram_url', label: 'Instagram URL' },
+        { key: 'twitter_url', label: 'X (Twitter) URL' },
+        { key: 'youtube_url', label: 'YouTube URL' },
+      ];
+
+      const normalizedUrls: Partial<WebsiteSettings> = {};
+      for (const field of urlFields) {
+        const raw = (settings[field.key] || '').trim();
+        if (!raw) {
+          normalizedUrls[field.key] = '';
+          continue;
+        }
+        const safe = sanitizeSocialUrl(raw);
+        if (!safe) {
+          throw new Error(`Please enter a valid http/https link for ${field.label} (e.g. https://x.com/yourhandle).`);
+        }
+        normalizedUrls[field.key] = safe;
       }
+
+      const rawWhatsapp = (settings.whatsapp_url || '').trim();
+      let normalizedWhatsapp = '';
+      if (rawWhatsapp) {
+        const safeWhatsapp = buildWhatsAppHref(rawWhatsapp);
+        if (!safeWhatsapp) {
+          throw new Error('Please enter a valid WhatsApp link (https://wa.me/...) or phone number.');
+        }
+        normalizedWhatsapp = safeWhatsapp;
+      }
+
+      const cleanSettings: WebsiteSettings = {
+        ...settings,
+        ...normalizedUrls,
+        whatsapp_url: normalizedWhatsapp,
+        site_name: (settings.site_name || '').trim() || 'Certified Adventures',
+        contact_email: (settings.contact_email || '').trim(),
+        contact_phone: (settings.contact_phone || '').trim(),
+        address: (settings.address || '').trim(),
+      };
+
+      // Primary reliable persistence via categories JSON config (works across all schema variants)
+      const socialPayload = {
+        name: 'WEBSITE SOCIAL LINKS',
+        slug: 'website-social-links',
+        description: JSON.stringify({
+          site_name: cleanSettings.site_name,
+          contact_email: cleanSettings.contact_email,
+          contact_phone: cleanSettings.contact_phone,
+          address: cleanSettings.address,
+          facebook_url: cleanSettings.facebook_url,
+          instagram_url: cleanSettings.instagram_url,
+          twitter_url: cleanSettings.twitter_url,
+          youtube_url: cleanSettings.youtube_url,
+          whatsapp_url: cleanSettings.whatsapp_url,
+          updated_at: new Date().toISOString(),
+        }),
+      };
+
+      const { data: existingCat, error: fetchCatErr } = await supabase
+        .from('categories')
+        .select('id')
+        .eq('slug', 'website-social-links')
+        .maybeSingle();
+      if (fetchCatErr) throw fetchCatErr;
+
+      if (existingCat?.id) {
+        const { error: updCatErr } = await supabase
+          .from('categories')
+          .update(socialPayload)
+          .eq('id', existingCat.id);
+        if (updCatErr) throw updCatErr;
+      } else {
+        const { error: insCatErr } = await supabase.from('categories').insert(socialPayload);
+        if (insCatErr) throw insCatErr;
+      }
+
+      // Best-effort sync to website_settings using canonical schema columns (never pass empty id)
+      const tableRow = {
+        site_name: cleanSettings.site_name,
+        email: cleanSettings.contact_email,
+        phone: cleanSettings.contact_phone,
+        address: cleanSettings.address,
+        facebook: cleanSettings.facebook_url,
+        instagram: cleanSettings.instagram_url,
+        youtube: cleanSettings.youtube_url,
+        whatsapp: cleanSettings.whatsapp_url,
+      };
+      if (cleanSettings.id) {
+        await supabase.from('website_settings').update(tableRow).eq('id', cleanSettings.id);
+      } else {
+        const { data: insertedRow } = await supabase
+          .from('website_settings')
+          .insert(tableRow)
+          .select('id')
+          .maybeSingle();
+        if (insertedRow?.id) {
+          cleanSettings.id = insertedRow.id;
+        }
+      }
+
+      setSettings(cleanSettings);
+      queryClient.setQueryData(['website-social-links'], {
+        facebook_url: cleanSettings.facebook_url,
+        instagram_url: cleanSettings.instagram_url,
+        twitter_url: cleanSettings.twitter_url,
+        youtube_url: cleanSettings.youtube_url,
+        whatsapp_url: cleanSettings.whatsapp_url,
+        contact_email: cleanSettings.contact_email,
+        contact_phone: cleanSettings.contact_phone,
+        address: cleanSettings.address,
+        site_name: cleanSettings.site_name,
+      });
       queryClient.invalidateQueries({ queryKey: ['website_settings'] });
+      queryClient.invalidateQueries({ queryKey: ['website-social-links'] });
       await invalidateServerCache(['cms']);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
@@ -689,43 +811,62 @@ export function SettingsManager() {
 
             {/* Social Links */}
             <div>
-              <h3 className="text-lg font-bold text-gray-900 mb-4 pb-2 border-b border-gray-100">
+              <h3 className="text-lg font-bold text-gray-900 mb-1 pb-2 border-b border-gray-100">
                 Social Media Links
               </h3>
+              <p className="text-xs text-gray-500 mb-4">
+                Add your official social profile URLs so clicking any icon in the header or footer opens your page.
+              </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">Facebook URL</label>
+                  <label className="block text-sm font-bold text-gray-700 mb-1">X (Twitter) URL</label>
                   <input
-                    type="text"
-                    value={settings.facebook_url || ''}
-                    onChange={(e) => setSettings({ ...settings, facebook_url: e.target.value })}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">Instagram URL</label>
-                  <input
-                    type="text"
-                    value={settings.instagram_url || ''}
-                    onChange={(e) => setSettings({ ...settings, instagram_url: e.target.value })}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">Twitter/X URL</label>
-                  <input
-                    type="text"
+                    type="url"
+                    placeholder="https://x.com/certifiedadventures"
                     value={settings.twitter_url || ''}
                     onChange={(e) => setSettings({ ...settings, twitter_url: e.target.value })}
                     className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
                 <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1">Instagram URL</label>
+                  <input
+                    type="url"
+                    placeholder="https://instagram.com/certifiedadventures"
+                    value={settings.instagram_url || ''}
+                    onChange={(e) => setSettings({ ...settings, instagram_url: e.target.value })}
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1">Facebook URL</label>
+                  <input
+                    type="url"
+                    placeholder="https://facebook.com/certifiedadventures"
+                    value={settings.facebook_url || ''}
+                    onChange={(e) => setSettings({ ...settings, facebook_url: e.target.value })}
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
+                  />
+                </div>
+                <div>
                   <label className="block text-sm font-bold text-gray-700 mb-1">YouTube URL</label>
                   <input
-                    type="text"
+                    type="url"
+                    placeholder="https://youtube.com/@certifiedadventures"
                     value={settings.youtube_url || ''}
                     onChange={(e) => setSettings({ ...settings, youtube_url: e.target.value })}
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-bold text-gray-700 mb-1">
+                    WhatsApp / Messages Link or Number
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="https://wa.me/254707630535 or +254 707630535"
+                    value={settings.whatsapp_url || ''}
+                    onChange={(e) => setSettings({ ...settings, whatsapp_url: e.target.value })}
                     className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>
