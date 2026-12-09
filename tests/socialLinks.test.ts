@@ -45,29 +45,30 @@ describe('Admin Social Media Links & URL Sanitization', () => {
       JSON.stringify({
         twitter_url: 'https://x.com/certified',
         instagram_url: 'https://instagram.com/certified',
-        facebook_url: 'https://facebook.com/certified',
+        tiktok_url: 'https://tiktok.com/@certified',
         youtube_url: 'https://youtube.com/@certified',
         whatsapp_url: 'https://wa.me/254707630535',
       })
     );
     assert.equal(parsedJson.twitter_url, 'https://x.com/certified');
     assert.equal(parsedJson.instagram_url, 'https://instagram.com/certified');
-    assert.equal(parsedJson.facebook_url, 'https://facebook.com/certified');
+    assert.equal(parsedJson.tiktok_url, 'https://tiktok.com/@certified');
     assert.equal(parsedJson.youtube_url, 'https://youtube.com/@certified');
     assert.equal(parsedJson.whatsapp_url, 'https://wa.me/254707630535');
 
     const parsedLegacy = parseSocialLinksConfig({
-      facebook: 'https://facebook.com/legacy',
+      tiktok: 'https://tiktok.com/@legacy',
       instagram: 'https://instagram.com/legacy',
       youtube: 'https://youtube.com/legacy',
       phone: '+254700000000',
     });
-    assert.equal(parsedLegacy.facebook_url, 'https://facebook.com/legacy');
+    assert.equal(parsedLegacy.tiktok_url, 'https://tiktok.com/@legacy');
     assert.equal(parsedLegacy.instagram_url, 'https://instagram.com/legacy');
     assert.equal(parsedLegacy.youtube_url, 'https://youtube.com/legacy');
     assert.equal(parsedLegacy.contact_phone, '+254700000000');
 
     const corrupted = parseSocialLinksConfig('{invalid json');
     assert.equal(corrupted.twitter_url, '');
+    assert.equal(corrupted.tiktok_url, '');
   });
 });

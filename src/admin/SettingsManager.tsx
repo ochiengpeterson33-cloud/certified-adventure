@@ -35,7 +35,7 @@ interface WebsiteSettings {
   contact_email: string;
   contact_phone: string;
   address: string;
-  facebook_url: string;
+  tiktok_url: string;
   instagram_url: string;
   twitter_url: string;
   youtube_url: string;
@@ -112,7 +112,7 @@ export function SettingsManager() {
         contact_email: fromCat.contact_email || fromTable.contact_email || 'hello@certified.com',
         contact_phone: fromCat.contact_phone || fromTable.contact_phone || '+254 707630535',
         address: fromCat.address || fromTable.address || 'Nairobi, Kenya',
-        facebook_url: fromCat.facebook_url || fromTable.facebook_url || '',
+        tiktok_url: fromCat.tiktok_url || fromTable.tiktok_url || '',
         instagram_url: fromCat.instagram_url || fromTable.instagram_url || '',
         twitter_url: fromCat.twitter_url || fromTable.twitter_url || '',
         youtube_url: fromCat.youtube_url || fromTable.youtube_url || '',
@@ -255,7 +255,7 @@ export function SettingsManager() {
 
     try {
       const urlFields: { key: keyof WebsiteSettings; label: string }[] = [
-        { key: 'facebook_url', label: 'Facebook URL' },
+        { key: 'tiktok_url', label: 'TikTok URL' },
         { key: 'instagram_url', label: 'Instagram URL' },
         { key: 'twitter_url', label: 'X (Twitter) URL' },
         { key: 'youtube_url', label: 'YouTube URL' },
@@ -304,7 +304,7 @@ export function SettingsManager() {
           contact_email: cleanSettings.contact_email,
           contact_phone: cleanSettings.contact_phone,
           address: cleanSettings.address,
-          facebook_url: cleanSettings.facebook_url,
+          tiktok_url: cleanSettings.tiktok_url,
           instagram_url: cleanSettings.instagram_url,
           twitter_url: cleanSettings.twitter_url,
           youtube_url: cleanSettings.youtube_url,
@@ -337,7 +337,7 @@ export function SettingsManager() {
         email: cleanSettings.contact_email,
         phone: cleanSettings.contact_phone,
         address: cleanSettings.address,
-        facebook: cleanSettings.facebook_url,
+        tiktok: cleanSettings.tiktok_url,
         instagram: cleanSettings.instagram_url,
         youtube: cleanSettings.youtube_url,
         whatsapp: cleanSettings.whatsapp_url,
@@ -357,7 +357,8 @@ export function SettingsManager() {
 
       setSettings(cleanSettings);
       queryClient.setQueryData(['website-social-links'], {
-        facebook_url: cleanSettings.facebook_url,
+        facebook_url: '',
+        tiktok_url: cleanSettings.tiktok_url,
         instagram_url: cleanSettings.instagram_url,
         twitter_url: cleanSettings.twitter_url,
         youtube_url: cleanSettings.youtube_url,
@@ -839,12 +840,12 @@ export function SettingsManager() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">Facebook URL</label>
+                  <label className="block text-sm font-bold text-gray-700 mb-1">TikTok URL</label>
                   <input
                     type="url"
-                    placeholder="https://facebook.com/certifiedadventures"
-                    value={settings.facebook_url || ''}
-                    onChange={(e) => setSettings({ ...settings, facebook_url: e.target.value })}
+                    placeholder="https://tiktok.com/@certifiedadventures"
+                    value={settings.tiktok_url || ''}
+                    onChange={(e) => setSettings({ ...settings, tiktok_url: e.target.value })}
                     className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
                   />
                 </div>

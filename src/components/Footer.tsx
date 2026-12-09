@@ -1,5 +1,5 @@
 import React from 'react';
-import { Instagram, Facebook, Youtube } from 'lucide-react';
+import { Instagram, Youtube } from 'lucide-react';
 import { Logo } from './Logo';
 import { useTheme } from '../contexts/ThemeContext';
 import {
@@ -22,7 +22,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateSection }) => {
 
   const instagramHref = sanitizeSocialUrl(socialLinks?.instagram_url);
   const twitterHref = sanitizeSocialUrl(socialLinks?.twitter_url);
-  const facebookHref = sanitizeSocialUrl(socialLinks?.facebook_url);
+  const tiktokHref = sanitizeSocialUrl(socialLinks?.tiktok_url);
   const youtubeHref = sanitizeSocialUrl(socialLinks?.youtube_url);
 
   return (
@@ -65,14 +65,16 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateSection }) => {
                 </span>
               </a>
               <a
-                href={facebookHref || '#contact'}
-                target={facebookHref ? '_blank' : undefined}
-                rel={facebookHref ? 'noopener noreferrer' : undefined}
-                onClick={facebookHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
-                aria-label="Facebook"
+                href={tiktokHref || '#contact'}
+                target={tiktokHref ? '_blank' : undefined}
+                rel={tiktokHref ? 'noopener noreferrer' : undefined}
+                onClick={tiktokHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
+                aria-label="TikTok"
                 className="w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"
               >
-                <Facebook className="w-4 h-4" />
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="w-4 h-4">
+                  <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07Z" />
+                </svg>
               </a>
               <a
                 href={youtubeHref || '#contact'}

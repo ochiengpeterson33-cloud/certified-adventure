@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Logo } from './Logo';
 import { 
   MapPin, Phone, Mail, 
-  Facebook, Instagram, MessageCircle,
+  Instagram, MessageCircle,
   Search, User, Heart, ShoppingCart, 
   Menu, X, ArrowRight, ChevronDown, LogOut, Shield, UserPlus,
   Sun, Moon, Compass
@@ -42,7 +42,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
   const visSections = (visibilityData || DEFAULT_HOMEPAGE_VISIBILITY).sections;
   const featuredPackages = packages?.filter(p => p.active !== false).slice(0, 4) || [];
 
-  const facebookHref = sanitizeSocialUrl(socialLinks?.facebook_url);
+  const tiktokHref = sanitizeSocialUrl(socialLinks?.tiktok_url);
   const instagramHref = sanitizeSocialUrl(socialLinks?.instagram_url);
   const twitterHref = sanitizeSocialUrl(socialLinks?.twitter_url);
   const messagesHref = buildWhatsAppHref(socialLinks?.whatsapp_url || socialLinks?.contact_phone);
@@ -176,14 +176,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
           </div>
           <div className="flex items-center gap-3 sm:gap-4 shrink-0">
             <a
-              href={facebookHref || '#contact'}
-              target={facebookHref ? '_blank' : undefined}
-              rel={facebookHref ? 'noopener noreferrer' : undefined}
-              onClick={facebookHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
-              aria-label="Facebook"
+              href={tiktokHref || '#contact'}
+              target={tiktokHref ? '_blank' : undefined}
+              rel={tiktokHref ? 'noopener noreferrer' : undefined}
+              onClick={tiktokHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
+              aria-label="TikTok"
               className="hover:text-[#FF7A00] transition-colors"
             >
-              <Facebook className="w-4 h-4" />
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="w-4 h-4">
+                <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07Z" />
+              </svg>
             </a>
             <a
               href={instagramHref || '#contact'}

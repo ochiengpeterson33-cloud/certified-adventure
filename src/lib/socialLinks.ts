@@ -1,5 +1,6 @@
 export interface SocialLinksConfig {
   facebook_url: string;
+  tiktok_url: string;
   instagram_url: string;
   twitter_url: string;
   youtube_url: string;
@@ -12,6 +13,7 @@ export interface SocialLinksConfig {
 
 export const EMPTY_SOCIAL_LINKS_CONFIG: SocialLinksConfig = {
   facebook_url: '',
+  tiktok_url: '',
   instagram_url: '',
   twitter_url: '',
   youtube_url: '',
@@ -118,6 +120,7 @@ export function parseSocialLinksConfig(raw: unknown): SocialLinksConfig {
 
   return {
     facebook_url: pickString('facebook_url', 'facebook'),
+    tiktok_url: pickString('tiktok_url', 'tiktok'),
     instagram_url: pickString('instagram_url', 'instagram'),
     twitter_url: pickString('twitter_url', 'x_url', 'twitter'),
     youtube_url: pickString('youtube_url', 'youtube'),

@@ -307,6 +307,7 @@ export function useWebsiteSocialLinks() {
 
       return {
         facebook_url: fromSocial.facebook_url || fromSettings.facebook_url,
+        tiktok_url: fromSocial.tiktok_url || fromSettings.tiktok_url,
         instagram_url: fromSocial.instagram_url || fromSettings.instagram_url,
         twitter_url: fromSocial.twitter_url || fromSettings.twitter_url,
         youtube_url: fromSocial.youtube_url || fromSettings.youtube_url,
