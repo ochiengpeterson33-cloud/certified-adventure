@@ -15,18 +15,24 @@ import {
   Sliders,
   RotateCcw,
   ArrowRight,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { optimizeImageForUpload } from '../lib/imageOptimizer';
 import {
   AuthPageThemeConfig,
+  broadcastSocialLinksUpdate,
   DEFAULT_AUTH_PAGE_THEME,
   invalidateServerCache,
   parseAuthPageThemeConfig,
 } from '../hooks/useSupabaseData';
 import {
   buildWhatsAppHref,
+  DEFAULT_SOCIAL_VISIBILITY,
   parseSocialLinksConfig,
   sanitizeSocialUrl,
+  SOCIAL_PLATFORMS_META,
+  SocialVisibilityConfig,
 } from '../lib/socialLinks';
 
 interface WebsiteSettings {
@@ -40,6 +46,7 @@ interface WebsiteSettings {
   twitter_url: string;
   youtube_url: string;
   whatsapp_url: string;
+  visible_socials: SocialVisibilityConfig;
 }
 
 const CONTRAST_PRESETS: { label: string; values: Omit<AuthPageThemeConfig, 'image_url'> }[] = [
@@ -117,6 +124,7 @@ export function SettingsManager() {
         twitter_url: fromCat.twitter_url || fromTable.twitter_url || '',
         youtube_url: fromCat.youtube_url || fromTable.youtube_url || '',
         whatsapp_url: fromCat.whatsapp_url || fromTable.whatsapp_url || '',
+        visible_socials: fromCat.visible_socials || { ...DEFAULT_SOCIAL_VISIBILITY },
       };
 
       setSettings(currentSettings);
@@ -254,14 +262,15 @@ export function SettingsManager() {
     setSaveError(null);
 
     try {
-      const urlFields: { key: keyof WebsiteSettings; label: string }[] = [
+      type SocialUrlField = 'tiktok_url' | 'instagram_url' | 'twitter_url' | 'youtube_url';
+      const urlFields: { key: SocialUrlField; label: string }[] = [
         { key: 'tiktok_url', label: 'TikTok URL' },
         { key: 'instagram_url', label: 'Instagram URL' },
         { key: 'twitter_url', label: 'X (Twitter) URL' },
         { key: 'youtube_url', label: 'YouTube URL' },
       ];
 
-      const normalizedUrls: Partial<WebsiteSettings> = {};
+      const normalizedUrls: Partial<Pick<WebsiteSettings, SocialUrlField>> = {};
       for (const field of urlFields) {
         const raw = (settings[field.key] || '').trim();
         if (!raw) {
@@ -309,6 +318,7 @@ export function SettingsManager() {
           twitter_url: cleanSettings.twitter_url,
           youtube_url: cleanSettings.youtube_url,
           whatsapp_url: cleanSettings.whatsapp_url,
+          visible_socials: cleanSettings.visible_socials,
           updated_at: new Date().toISOString(),
         }),
       };
@@ -363,6 +373,7 @@ export function SettingsManager() {
         twitter_url: cleanSettings.twitter_url,
         youtube_url: cleanSettings.youtube_url,
         whatsapp_url: cleanSettings.whatsapp_url,
+        visible_socials: cleanSettings.visible_socials,
         contact_email: cleanSettings.contact_email,
         contact_phone: cleanSettings.contact_phone,
         address: cleanSettings.address,
@@ -371,6 +382,7 @@ export function SettingsManager() {
       queryClient.invalidateQueries({ queryKey: ['website_settings'] });
       queryClient.invalidateQueries({ queryKey: ['website-social-links'] });
       await invalidateServerCache(['cms']);
+      broadcastSocialLinksUpdate();
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch (err: any) {
@@ -810,67 +822,146 @@ export function SettingsManager() {
               </div>
             </div>
 
-            {/* Social Links */}
+            {/* Social Links & Homepage Visibility */}
             <div>
-              <h3 className="text-lg font-bold text-gray-900 mb-1 pb-2 border-b border-gray-100">
-                Social Media Links
-              </h3>
-              <p className="text-xs text-gray-500 mb-4">
-                Add your official social profile URLs so clicking any icon in the header or footer opens your page.
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 mb-3 border-b border-gray-100">
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">X (Twitter) URL</label>
-                  <input
-                    type="url"
-                    placeholder="https://x.com/certifiedadventures"
-                    value={settings.twitter_url || ''}
-                    onChange={(e) => setSettings({ ...settings, twitter_url: e.target.value })}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
-                  />
+                  <h3 className="text-lg font-bold text-gray-900">
+                    Social Media Links &amp; Homepage Visibility
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Choose which social icons are visible on the homepage header &amp; footer, and set where each icon links.
+                  </p>
                 </div>
-                <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">Instagram URL</label>
-                  <input
-                    type="url"
-                    placeholder="https://instagram.com/certifiedadventures"
-                    value={settings.instagram_url || ''}
-                    onChange={(e) => setSettings({ ...settings, instagram_url: e.target.value })}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
-                  />
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSettings({
+                        ...settings,
+                        visible_socials: {
+                          tiktok: true,
+                          instagram: true,
+                          twitter: true,
+                          youtube: true,
+                          whatsapp: true,
+                        },
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-md border border-gray-200 hover:border-black bg-gray-50 hover:bg-neutral-100 text-[11px] font-semibold text-gray-700 transition-colors cursor-pointer"
+                  >
+                    Show All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSettings({
+                        ...settings,
+                        visible_socials: {
+                          tiktok: false,
+                          instagram: false,
+                          twitter: false,
+                          youtube: false,
+                          whatsapp: false,
+                        },
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-md border border-gray-200 hover:border-black bg-gray-50 hover:bg-neutral-100 text-[11px] font-semibold text-gray-700 transition-colors cursor-pointer"
+                  >
+                    Hide All
+                  </button>
                 </div>
-                <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">TikTok URL</label>
-                  <input
-                    type="url"
-                    placeholder="https://tiktok.com/@certifiedadventures"
-                    value={settings.tiktok_url || ''}
-                    onChange={(e) => setSettings({ ...settings, tiktok_url: e.target.value })}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">YouTube URL</label>
-                  <input
-                    type="url"
-                    placeholder="https://youtube.com/@certifiedadventures"
-                    value={settings.youtube_url || ''}
-                    onChange={(e) => setSettings({ ...settings, youtube_url: e.target.value })}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-bold text-gray-700 mb-1">
-                    WhatsApp / Messages Link or Number
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="https://wa.me/254707630535 or +254 707630535"
-                    value={settings.whatsapp_url || ''}
-                    onChange={(e) => setSettings({ ...settings, whatsapp_url: e.target.value })}
-                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm"
-                  />
-                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {SOCIAL_PLATFORMS_META.map((platform) => {
+                  const isVisible = settings.visible_socials?.[platform.key] !== false;
+                  const togglePlatform = () => {
+                    const nextVis: SocialVisibilityConfig = {
+                      ...DEFAULT_SOCIAL_VISIBILITY,
+                      ...settings.visible_socials,
+                      [platform.key]: !isVisible,
+                    };
+                    setSettings({ ...settings, visible_socials: nextVis });
+                  };
+
+                  return (
+                    <div
+                      key={platform.key}
+                      className={`p-4 rounded-xl border transition-colors ${
+                        platform.key === 'whatsapp' ? 'md:col-span-2' : ''
+                      } ${
+                        isVisible
+                          ? 'bg-white border-gray-200'
+                          : 'bg-gray-50/80 border-gray-200/70'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-3 mb-2.5">
+                        <label
+                          htmlFor={`social-input-${platform.key}`}
+                          className={`text-sm font-bold ${
+                            isVisible ? 'text-gray-800' : 'text-gray-500'
+                          }`}
+                        >
+                          {platform.label}
+                        </label>
+
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <span
+                            className={`inline-flex items-center gap-1 text-xs font-semibold ${
+                              isVisible ? 'text-emerald-700' : 'text-gray-500'
+                            }`}
+                          >
+                            {isVisible ? (
+                              <>
+                                <Eye size={13} />
+                                <span>Visible</span>
+                              </>
+                            ) : (
+                              <>
+                                <EyeOff size={13} />
+                                <span>Hidden</span>
+                              </>
+                            )}
+                          </span>
+
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={isVisible}
+                            aria-label={`Toggle ${platform.label} visibility on homepage`}
+                            onClick={togglePlatform}
+                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-black ${
+                              isVisible ? 'bg-emerald-600' : 'bg-gray-300'
+                            }`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
+                                isVisible ? 'translate-x-5' : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+
+                      <input
+                        id={`social-input-${platform.key}`}
+                        type={platform.inputType}
+                        placeholder={platform.placeholder}
+                        value={settings[platform.urlField] || ''}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            [platform.urlField]: e.target.value,
+                          })
+                        }
+                        className={`w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black outline-none text-sm bg-white ${
+                          isVisible ? '' : 'opacity-70'
+                        }`}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
 

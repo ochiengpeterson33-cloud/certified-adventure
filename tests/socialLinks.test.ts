@@ -4,6 +4,8 @@ import {
   sanitizeSocialUrl,
   buildWhatsAppHref,
   parseSocialLinksConfig,
+  parseSocialVisibility,
+  DEFAULT_SOCIAL_VISIBILITY,
 } from '../src/lib/socialLinks.ts';
 
 describe('Admin Social Media Links & URL Sanitization', () => {
@@ -70,5 +72,51 @@ describe('Admin Social Media Links & URL Sanitization', () => {
     const corrupted = parseSocialLinksConfig('{invalid json');
     assert.equal(corrupted.twitter_url, '');
     assert.equal(corrupted.tiktok_url, '');
+    assert.deepEqual(corrupted.visible_socials, DEFAULT_SOCIAL_VISIBILITY);
+  });
+
+  it('parses per-platform homepage visibility flags safely and defaults unknown/invalid values to true', () => {
+    const allTrue = parseSocialVisibility(undefined);
+    assert.deepEqual(allTrue, {
+      tiktok: true,
+      instagram: true,
+      twitter: true,
+      youtube: true,
+      whatsapp: true,
+    });
+
+    const partial = parseSocialVisibility({
+      tiktok: true,
+      instagram: false,
+      twitter: false,
+      youtube: 'false', // non-boolean ignored safely
+    });
+    assert.deepEqual(partial, {
+      tiktok: true,
+      instagram: false,
+      twitter: false,
+      youtube: true,
+      whatsapp: true,
+    });
+
+    const fromConfig = parseSocialLinksConfig(
+      JSON.stringify({
+        tiktok_url: 'https://tiktok.com/@certified',
+        visible_socials: {
+          tiktok: true,
+          instagram: false,
+          twitter: true,
+          youtube: false,
+          whatsapp: false,
+        },
+      })
+    );
+    assert.deepEqual(fromConfig.visible_socials, {
+      tiktok: true,
+      instagram: false,
+      twitter: true,
+      youtube: false,
+      whatsapp: false,
+    });
   });
 });

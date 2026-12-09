@@ -1,3 +1,65 @@
+export type SocialPlatformKey = 'tiktok' | 'instagram' | 'twitter' | 'youtube' | 'whatsapp';
+
+export interface SocialVisibilityConfig {
+  tiktok: boolean;
+  instagram: boolean;
+  twitter: boolean;
+  youtube: boolean;
+  whatsapp: boolean;
+}
+
+export const DEFAULT_SOCIAL_VISIBILITY: SocialVisibilityConfig = {
+  tiktok: true,
+  instagram: true,
+  twitter: true,
+  youtube: true,
+  whatsapp: true,
+};
+
+export const SOCIAL_PLATFORMS_META: {
+  key: SocialPlatformKey;
+  label: string;
+  urlField: 'tiktok_url' | 'instagram_url' | 'twitter_url' | 'youtube_url' | 'whatsapp_url';
+  placeholder: string;
+  inputType: 'url' | 'text';
+}[] = [
+  {
+    key: 'tiktok',
+    label: 'TikTok',
+    urlField: 'tiktok_url',
+    placeholder: 'https://tiktok.com/@certifiedadventures',
+    inputType: 'url',
+  },
+  {
+    key: 'instagram',
+    label: 'Instagram',
+    urlField: 'instagram_url',
+    placeholder: 'https://instagram.com/certifiedadventures',
+    inputType: 'url',
+  },
+  {
+    key: 'twitter',
+    label: 'X (Twitter)',
+    urlField: 'twitter_url',
+    placeholder: 'https://x.com/certifiedadventures',
+    inputType: 'url',
+  },
+  {
+    key: 'youtube',
+    label: 'YouTube',
+    urlField: 'youtube_url',
+    placeholder: 'https://youtube.com/@certifiedadventures',
+    inputType: 'url',
+  },
+  {
+    key: 'whatsapp',
+    label: 'WhatsApp / Messages',
+    urlField: 'whatsapp_url',
+    placeholder: 'https://wa.me/254707630535 or +254 707630535',
+    inputType: 'text',
+  },
+];
+
 export interface SocialLinksConfig {
   facebook_url: string;
   tiktok_url: string;
@@ -5,6 +67,7 @@ export interface SocialLinksConfig {
   twitter_url: string;
   youtube_url: string;
   whatsapp_url: string;
+  visible_socials: SocialVisibilityConfig;
   contact_email?: string;
   contact_phone?: string;
   address?: string;
@@ -18,6 +81,7 @@ export const EMPTY_SOCIAL_LINKS_CONFIG: SocialLinksConfig = {
   twitter_url: '',
   youtube_url: '',
   whatsapp_url: '',
+  visible_socials: { ...DEFAULT_SOCIAL_VISIBILITY },
 };
 
 const BLOCKED_SCHEME_PATTERN = /^(javascript|data|vbscript|file|blob):/i;
@@ -85,6 +149,20 @@ export function buildWhatsAppHref(rawPhoneOrUrl?: string | null): string | null 
   return `https://wa.me/${digits}`;
 }
 
+export function parseSocialVisibility(raw: unknown): SocialVisibilityConfig {
+  const result: SocialVisibilityConfig = { ...DEFAULT_SOCIAL_VISIBILITY };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return result;
+  }
+  const obj = raw as Record<string, unknown>;
+  (Object.keys(DEFAULT_SOCIAL_VISIBILITY) as SocialPlatformKey[]).forEach((key) => {
+    if (typeof obj[key] === 'boolean') {
+      result[key] = obj[key] as boolean;
+    }
+  });
+  return result;
+}
+
 export function parseSocialLinksConfig(raw: unknown): SocialLinksConfig {
   let obj: Record<string, unknown> | null = null;
 
@@ -105,7 +183,10 @@ export function parseSocialLinksConfig(raw: unknown): SocialLinksConfig {
   }
 
   if (!obj) {
-    return { ...EMPTY_SOCIAL_LINKS_CONFIG };
+    return {
+      ...EMPTY_SOCIAL_LINKS_CONFIG,
+      visible_socials: { ...DEFAULT_SOCIAL_VISIBILITY },
+    };
   }
 
   const pickString = (...keys: string[]): string => {
@@ -125,6 +206,7 @@ export function parseSocialLinksConfig(raw: unknown): SocialLinksConfig {
     twitter_url: pickString('twitter_url', 'x_url', 'twitter'),
     youtube_url: pickString('youtube_url', 'youtube'),
     whatsapp_url: pickString('whatsapp_url', 'whatsapp'),
+    visible_socials: parseSocialVisibility(obj.visible_socials),
     contact_email: pickString('contact_email', 'email') || undefined,
     contact_phone: pickString('contact_phone', 'phone') || undefined,
     address: pickString('address') || undefined,

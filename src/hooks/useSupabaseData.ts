@@ -274,7 +274,46 @@ export function useWebsiteSettings() {
   });
 }
 
+const SOCIAL_LINKS_BROADCAST_CHANNEL = 'ca-website-social-links-sync';
+
+export function broadcastSocialLinksUpdate(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const bc = new BroadcastChannel(SOCIAL_LINKS_BROADCAST_CHANNEL);
+      bc.postMessage({ event: 'social_links_updated' });
+      bc.close();
+    }
+  } catch {
+    // Ignore if BroadcastChannel is unavailable
+  }
+}
+
 export function useWebsiteSocialLinks() {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
+    let bc: BroadcastChannel | null = null;
+    try {
+      bc = new BroadcastChannel(SOCIAL_LINKS_BROADCAST_CHANNEL);
+      bc.onmessage = (ev) => {
+        if (ev?.data?.event === 'social_links_updated') {
+          queryClient.invalidateQueries({ queryKey: ['website-social-links'] });
+        }
+      };
+    } catch {
+      // Ignore
+    }
+    return () => {
+      try {
+        bc?.close();
+      } catch {
+        // Ignore
+      }
+    };
+  }, [queryClient]);
+
   return useQuery<SocialLinksConfig>({
     queryKey: ['website-social-links'],
     queryFn: async () => {
@@ -312,6 +351,7 @@ export function useWebsiteSocialLinks() {
         twitter_url: fromSocial.twitter_url || fromSettings.twitter_url,
         youtube_url: fromSocial.youtube_url || fromSettings.youtube_url,
         whatsapp_url: fromSocial.whatsapp_url || fromSettings.whatsapp_url,
+        visible_socials: fromSocial.visible_socials,
         contact_email: fromSocial.contact_email || fromSettings.contact_email,
         contact_phone: fromSocial.contact_phone || fromSettings.contact_phone,
         address: fromSocial.address || fromSettings.address,
@@ -320,7 +360,7 @@ export function useWebsiteSocialLinks() {
     },
     staleTime: CMS_STALE_TIME,
     gcTime: CMS_GC_TIME,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
   });
 }
 

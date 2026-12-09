@@ -22,7 +22,16 @@ import {
   DEFAULT_HOMEPAGE_VISIBILITY,
   parseHomepageVisibilityConfig,
   broadcastHomepageVisibilityUpdate,
+  broadcastSocialLinksUpdate,
 } from '../hooks/useSupabaseData';
+import {
+  DEFAULT_SOCIAL_VISIBILITY,
+  parseSocialLinksConfig,
+  SOCIAL_PLATFORMS_META,
+  SocialLinksConfig,
+  SocialPlatformKey,
+  SocialVisibilityConfig,
+} from '../lib/socialLinks';
 import { optimizeImageForUpload } from '../lib/imageOptimizer';
 import { SectionGlassAppearanceCard } from './SectionGlassAppearanceCard';
 import aboutBgDefault from '../assets/images/about_bg_kenya_1795793071014.jpg';
@@ -331,6 +340,7 @@ export function HomepageManager({ initialTab = 'visibility' }: HomepageManagerPr
   });
   const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'visible' | 'hidden'>('all');
   const [visibilitySearch, setVisibilitySearch] = useState('');
+  const [socialConfig, setSocialConfig] = useState<SocialLinksConfig>(() => parseSocialLinksConfig(null));
   const [experiences, setExperiences] = useState<Record<string, any>>({});
   const [previewExpDark, setPreviewExpDark] = useState(true);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -405,6 +415,7 @@ export function HomepageManager({ initialTab = 'visibility' }: HomepageManagerPr
             if (row.slug === 'homepage-merch-store') setMerch(parsed);
             if (row.slug === 'homepage-experiences') setExperiences(parsed);
             if (row.slug === 'homepage-visibility') setVisibility(parseHomepageVisibilityConfig(parsed));
+            if (row.slug === 'website-social-links') setSocialConfig(parseSocialLinksConfig(parsed));
           } catch (e) {}
         });
       }
@@ -544,6 +555,84 @@ export function HomepageManager({ initialTab = 'visibility' }: HomepageManagerPr
       },
     };
     void persistVisibility(nextConfig);
+  };
+
+  const persistSocialVisibility = async (nextVis: SocialVisibilityConfig) => {
+    const prevConfig = socialConfig;
+    const optimistic: SocialLinksConfig = {
+      ...prevConfig,
+      visible_socials: nextVis,
+    };
+    setSocialConfig(optimistic);
+    setErrorMsg(null);
+
+    try {
+      const { data: existingRow, error: fetchErr } = await supabase
+        .from('categories')
+        .select('id, description')
+        .eq('slug', 'website-social-links')
+        .maybeSingle();
+      if (fetchErr) throw fetchErr;
+
+      let existingObj: Record<string, unknown> = {};
+      if (existingRow?.description) {
+        try {
+          const parsed = JSON.parse(existingRow.description);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            existingObj = parsed as Record<string, unknown>;
+          }
+        } catch {
+          existingObj = {};
+        }
+      }
+
+      const nextPayloadObj = {
+        ...existingObj,
+        visible_socials: nextVis,
+        updated_at: new Date().toISOString(),
+      };
+
+      const dbPayload = {
+        name: 'WEBSITE SOCIAL LINKS',
+        slug: 'website-social-links',
+        description: JSON.stringify(nextPayloadObj),
+      };
+
+      if (existingRow?.id) {
+        const { error } = await supabase
+          .from('categories')
+          .update(dbPayload)
+          .eq('id', existingRow.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('categories').insert(dbPayload);
+        if (error) throw error;
+      }
+
+      const merged = parseSocialLinksConfig(nextPayloadObj);
+      setSocialConfig(merged);
+      queryClient.setQueryData(['website-social-links'], merged);
+      queryClient.invalidateQueries({ queryKey: ['website-social-links'] });
+      queryClient.invalidateQueries({ queryKey: ['settings'] });
+      void invalidateServerCache(['cms']);
+      broadcastSocialLinksUpdate();
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 2200);
+    } catch (error: any) {
+      console.error('Error saving social media visibility:', error);
+      setSocialConfig(prevConfig);
+      setErrorMsg(error?.message || 'Failed to update social media visibility. Please ensure you are signed in as an Admin.');
+    }
+  };
+
+  const toggleSocialVisibility = (key: SocialPlatformKey) => {
+    const current = socialConfig.visible_socials?.[key] !== false;
+    const nextVis: SocialVisibilityConfig = {
+      ...DEFAULT_SOCIAL_VISIBILITY,
+      ...socialConfig.visible_socials,
+      [key]: !current,
+    };
+    void persistSocialVisibility(nextVis);
   };
 
   const handlePollOptionImageUpload = async (
@@ -2389,6 +2478,93 @@ export function HomepageManager({ initialTab = 'visibility' }: HomepageManagerPr
                       aria-checked={isVisible}
                       aria-label={`Toggle ${card.title} visibility`}
                       onClick={() => toggleExperienceCardVisibility(card.key)}
+                      className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6A00] ${
+                        isVisible ? 'bg-emerald-600' : 'bg-gray-300'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
+                          isVisible ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Social Media Icons Visibility */}
+        <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+          <div className="px-4 sm:px-6 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h4 className="text-base font-bold text-gray-900">
+                Social Media Icons on Homepage
+              </h4>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Choose which social platforms are displayed in the homepage header top bar and footer.
+              </p>
+            </div>
+            <Link
+              to="/admin/settings"
+              className="text-xs font-semibold text-[#FF6A00] hover:underline inline-flex items-center gap-1 shrink-0"
+            >
+              <span>Manage Social Links</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="divide-y divide-gray-100">
+            {SOCIAL_PLATFORMS_META.map((platform, idx) => {
+              const isVisible = socialConfig.visible_socials?.[platform.key] !== false;
+              const configuredUrl = socialConfig[platform.urlField];
+              return (
+                <div
+                  key={platform.key}
+                  className={`px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4 transition-colors ${
+                    isVisible ? 'bg-white' : 'bg-gray-50/70'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="text-xs font-mono font-semibold text-gray-400 tabular-nums w-6 shrink-0">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <div className="min-w-0">
+                      <p className={`text-sm font-bold truncate ${isVisible ? 'text-gray-900' : 'text-gray-500 line-through decoration-gray-300'}`}>
+                        {platform.label}
+                      </p>
+                      <p className="text-xs text-gray-500 truncate">
+                        {configuredUrl || 'No profile URL set yet (scrolls to Contact)'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-xs font-semibold w-20 justify-end ${
+                        isVisible ? 'text-emerald-700' : 'text-gray-500'
+                      }`}
+                    >
+                      {isVisible ? (
+                        <>
+                          <Eye className="w-3.5 h-3.5 shrink-0" />
+                          <span>Visible</span>
+                        </>
+                      ) : (
+                        <>
+                          <EyeOff className="w-3.5 h-3.5 shrink-0" />
+                          <span>Invisible</span>
+                        </>
+                      )}
+                    </span>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isVisible}
+                      aria-label={`Toggle ${platform.label} homepage visibility`}
+                      onClick={() => toggleSocialVisibility(platform.key)}
                       className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6A00] ${
                         isVisible ? 'bg-emerald-600' : 'bg-gray-300'
                       }`}

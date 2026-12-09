@@ -1,5 +1,5 @@
 import React from 'react';
-import { Instagram, Youtube } from 'lucide-react';
+import { Instagram, MessageCircle, Youtube } from 'lucide-react';
 import { Logo } from './Logo';
 import { useTheme } from '../contexts/ThemeContext';
 import {
@@ -7,7 +7,11 @@ import {
   useWebsiteSocialLinks,
   DEFAULT_HOMEPAGE_VISIBILITY,
 } from '../hooks/useSupabaseData';
-import { sanitizeSocialUrl } from '../lib/socialLinks';
+import {
+  buildWhatsAppHref,
+  DEFAULT_SOCIAL_VISIBILITY,
+  sanitizeSocialUrl,
+} from '../lib/socialLinks';
 
 interface FooterProps {
   onNavigateSection: (sectionId: string) => void;
@@ -19,11 +23,19 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateSection }) => {
   const { data: visibilityData } = useHomepageVisibility();
   const { data: socialLinks } = useWebsiteSocialLinks();
   const visSections = (visibilityData || DEFAULT_HOMEPAGE_VISIBILITY).sections;
+  const visSocials = socialLinks?.visible_socials ?? DEFAULT_SOCIAL_VISIBILITY;
 
   const instagramHref = sanitizeSocialUrl(socialLinks?.instagram_url);
   const twitterHref = sanitizeSocialUrl(socialLinks?.twitter_url);
   const tiktokHref = sanitizeSocialUrl(socialLinks?.tiktok_url);
   const youtubeHref = sanitizeSocialUrl(socialLinks?.youtube_url);
+  const messagesHref = buildWhatsAppHref(socialLinks?.whatsapp_url || socialLinks?.contact_phone);
+  const hasVisibleFooterSocial =
+    visSocials.instagram ||
+    visSocials.twitter ||
+    visSocials.tiktok ||
+    visSocials.youtube ||
+    visSocials.whatsapp;
 
   return (
     <footer className="bg-gradient-to-b from-transparent via-[#F5F2EC]/30 to-[#F5F2EC]/55 dark:from-transparent dark:via-[#08121B]/35 dark:to-[#08121B]/65 pt-12 sm:pt-16 pb-10 sm:pb-12 relative overflow-hidden transition-colors duration-300">
@@ -36,57 +48,79 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateSection }) => {
             <p className="text-slate-600 dark:text-[#F4E8D2]/70 text-sm max-w-sm leading-relaxed mb-8">
               Certified Adventures provides world-class, premium adventure experiences. We turn ordinary trips into extraordinary lifestyle memories.
             </p>
-            <div className="flex items-center gap-4">
-              <a
-                href={instagramHref || '#contact'}
-                target={instagramHref ? '_blank' : undefined}
-                rel={instagramHref ? 'noopener noreferrer' : undefined}
-                onClick={instagramHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
-                aria-label="Instagram"
-                className="w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"
-              >
-                <Instagram className="w-4 h-4" />
-              </a>
-              <a
-                href={twitterHref || '#contact'}
-                target={twitterHref ? '_blank' : undefined}
-                rel={twitterHref ? 'noopener noreferrer' : undefined}
-                onClick={twitterHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
-                aria-label="X (formerly Twitter)"
-                className="group w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"
-              >
-                <span className="w-4 h-4 inline-flex items-center justify-center overflow-hidden">
-                  <img
-                    src="/assets/aistudio/image_d8f15e7f.png"
-                    alt=""
-                    aria-hidden="true"
-                    className="w-full h-full object-contain scale-[1.55] mix-blend-multiply opacity-85 dark:invert dark:mix-blend-screen dark:opacity-95 group-hover:invert group-hover:mix-blend-screen group-hover:opacity-100 pointer-events-none select-none transition-opacity"
-                  />
-                </span>
-              </a>
-              <a
-                href={tiktokHref || '#contact'}
-                target={tiktokHref ? '_blank' : undefined}
-                rel={tiktokHref ? 'noopener noreferrer' : undefined}
-                onClick={tiktokHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
-                aria-label="TikTok"
-                className="w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"
-              >
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="w-4 h-4">
-                  <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07Z" />
-                </svg>
-              </a>
-              <a
-                href={youtubeHref || '#contact'}
-                target={youtubeHref ? '_blank' : undefined}
-                rel={youtubeHref ? 'noopener noreferrer' : undefined}
-                onClick={youtubeHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
-                aria-label="YouTube"
-                className="w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"
-              >
-                <Youtube className="w-4 h-4" />
-              </a>
-            </div>
+            {hasVisibleFooterSocial && (
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                {visSocials.instagram && (
+                  <a
+                    href={instagramHref || '#contact'}
+                    target={instagramHref ? '_blank' : undefined}
+                    rel={instagramHref ? 'noopener noreferrer' : undefined}
+                    onClick={instagramHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
+                    aria-label="Instagram"
+                    className="w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"
+                  >
+                    <Instagram className="w-4 h-4" />
+                  </a>
+                )}
+                {visSocials.twitter && (
+                  <a
+                    href={twitterHref || '#contact'}
+                    target={twitterHref ? '_blank' : undefined}
+                    rel={twitterHref ? 'noopener noreferrer' : undefined}
+                    onClick={twitterHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
+                    aria-label="X (formerly Twitter)"
+                    className="group w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"
+                  >
+                    <span className="w-4 h-4 inline-flex items-center justify-center overflow-hidden">
+                      <img
+                        src="/assets/aistudio/image_d8f15e7f.png"
+                        alt=""
+                        aria-hidden="true"
+                        className="w-full h-full object-contain scale-[1.55] mix-blend-multiply opacity-85 dark:invert dark:mix-blend-screen dark:opacity-95 group-hover:invert group-hover:mix-blend-screen group-hover:opacity-100 pointer-events-none select-none transition-opacity"
+                      />
+                    </span>
+                  </a>
+                )}
+                {visSocials.tiktok && (
+                  <a
+                    href={tiktokHref || '#contact'}
+                    target={tiktokHref ? '_blank' : undefined}
+                    rel={tiktokHref ? 'noopener noreferrer' : undefined}
+                    onClick={tiktokHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
+                    aria-label="TikTok"
+                    className="w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"
+                  >
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="w-4 h-4">
+                      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07Z" />
+                    </svg>
+                  </a>
+                )}
+                {visSocials.youtube && (
+                  <a
+                    href={youtubeHref || '#contact'}
+                    target={youtubeHref ? '_blank' : undefined}
+                    rel={youtubeHref ? 'noopener noreferrer' : undefined}
+                    onClick={youtubeHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
+                    aria-label="YouTube"
+                    className="w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"
+                  >
+                    <Youtube className="w-4 h-4" />
+                  </a>
+                )}
+                {visSocials.whatsapp && (
+                  <a
+                    href={messagesHref || '#contact'}
+                    target={messagesHref ? '_blank' : undefined}
+                    rel={messagesHref ? 'noopener noreferrer' : undefined}
+                    onClick={messagesHref ? undefined : (e) => { e.preventDefault(); onNavigateSection('contact'); }}
+                    aria-label="Messages"
+                    className="w-11 h-11 rounded-full bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-[#F4E8D2] hover:bg-[#E67A3A] hover:text-white hover:border-[#E67A3A] shadow-sm dark:shadow-none transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                  </a>
+                )}
+              </div>
+            )}
           </div>
 
           <div>
