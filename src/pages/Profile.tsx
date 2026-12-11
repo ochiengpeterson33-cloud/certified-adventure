@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
-import { useTheme } from '../contexts/ThemeContext';
 import { supabase } from '../lib/supabase';
 import { Logo } from '../components/Logo';
 import { 
@@ -19,8 +18,6 @@ import {
   AlertCircle,
   Loader2,
   ShoppingBag,
-  Sun,
-  Moon,
   Ticket
 } from 'lucide-react';
 import QRCode from 'qrcode';
@@ -28,7 +25,6 @@ import QRCode from 'qrcode';
 export const Profile: React.FC = () => {
   const { user, profile, isAdmin, signOut } = useAuth();
   const { openCart, totalCount, orders } = useCart();
-  const { isDark, isLight, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const [firstName, setFirstName] = useState('');
@@ -148,42 +144,39 @@ export const Profile: React.FC = () => {
   const userInitials = (firstName ? firstName[0] : '') + (lastName ? lastName[0] : '') || user?.email?.[0]?.toUpperCase() || 'U';
 
   return (
-    <div className="min-h-screen bg-white dark:bg-black text-black dark:text-white selection:bg-black selection:text-white dark:selection:bg-white dark:selection:text-black pb-16 font-['Poppins',sans-serif] transition-colors duration-300 relative overflow-hidden">
-      {/* Global Monochrome Ambient Glow */}
-      <div className="fixed inset-0 bg-ambient-glow opacity-75 pointer-events-none" />
-      <div className="fixed top-0 left-1/3 -translate-x-1/2 w-full max-w-4xl h-72 bg-black/5 dark:bg-white/10 blur-[140px] pointer-events-none rounded-full" />
-      <div className="fixed bottom-0 right-1/4 w-96 h-96 bg-black/5 dark:bg-white/5 blur-[140px] pointer-events-none rounded-full" />
+    <div className="min-h-screen bg-[#08121B] text-[#F4E8D2] selection:bg-[#FF6A00] selection:text-white pb-16 font-['Inter',sans-serif] relative overflow-x-hidden">
+      {/* Warm Sunset Orange & Deep Navy Ambient Blend */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none select-none overflow-hidden"
+      >
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_85%_55%_at_18%_12%,rgba(230,122,58,0.22)_0%,transparent_65%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_85%_28%,rgba(255,106,0,0.16)_0%,transparent_62%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_92%,rgba(230,122,58,0.14)_0%,transparent_65%)]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#FF6A00]/[0.04] via-transparent to-[#050C12]/80" />
+      </div>
 
       {/* Header Bar */}
-      <header className="sticky top-0 z-40 glass-nav px-4 sm:px-8 py-3.5">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 group">
-            <div className="glass-pill w-9 h-9 rounded-xl flex items-center justify-center text-neutral-700 dark:text-white/80 group-hover:text-black dark:group-hover:text-white group-hover:border-black/40 dark:group-hover:border-white/50 transition-colors">
-              <ArrowLeft className="w-5 h-5" />
+      <header className="sticky top-0 z-40 bg-[#08121B]/82 backdrop-blur-xl border-b border-white/10 px-4 sm:px-8 py-3.5 font-['Poppins',sans-serif]">
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
+          <Link to="/" className="flex items-center gap-2.5 group whitespace-nowrap shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/15 flex items-center justify-center text-[#F4E8D2]/80 group-hover:text-[#FF9E64] group-hover:border-[#FF6A00]/45 group-hover:bg-[#FF6A00]/12 transition-colors">
+              <ArrowLeft className="w-4 h-4" />
             </div>
-            <span className="text-xs sm:text-sm font-semibold tracking-wide text-neutral-700 dark:text-white/80 group-hover:text-black dark:group-hover:text-white hidden xs:inline transition-colors">
+            <span className="text-xs sm:text-sm font-semibold tracking-wide text-[#F4E8D2]/80 group-hover:text-[#FF9E64] hidden sm:inline transition-colors">
               Back to Site
             </span>
           </Link>
 
-          <Link to="/">
-            <Logo variant="compact" darkText={isLight} />
+          <Link to="/" className="shrink-0">
+            <Logo variant="compact" darkText={false} />
           </Link>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className="glass-pill w-9 h-9 rounded-xl hover:border-black/40 dark:hover:border-white/50 flex items-center justify-center text-black dark:text-white transition-colors cursor-pointer"
-            >
-              {isDark ? <Sun className="w-4 h-4 text-white" /> : <Moon className="w-4 h-4 text-black" />}
-            </button>
-
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {isAdmin && (
               <button
                 onClick={() => navigate('/admin')}
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/10 dark:bg-white/15 text-black dark:text-white border border-black/25 dark:border-white/30 hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                className="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FF6A00]/15 text-[#FF9E64] border border-[#FF6A00]/35 hover:bg-[#FF6A00] hover:text-white hover:border-[#FF6A00] text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Shield className="w-3.5 h-3.5" />
                 <span>Admin</span>
@@ -192,7 +185,7 @@ export const Profile: React.FC = () => {
 
             <button
               onClick={handleSignOut}
-              className="glass-pill flex items-center gap-1.5 px-3 py-1.5 rounded-xl hover:bg-red-500/12 text-neutral-700 dark:text-white/80 hover:text-red-600 dark:hover:text-red-400 hover:border-red-400/40 text-xs font-semibold transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/15 hover:bg-red-500/15 text-[#F4E8D2]/85 hover:text-red-300 hover:border-red-400/40 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <LogOut className="w-4 h-4" />
               <span className="hidden sm:inline">Sign Out</span>
@@ -203,53 +196,58 @@ export const Profile: React.FC = () => {
 
       {/* Main Content Container */}
       <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 relative z-10">
-        {/* User Hero Banner Card */}
-        <div className="glass-panel rounded-2xl sm:rounded-3xl p-5 sm:p-8 relative overflow-hidden mb-6 sm:mb-8">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-black/5 dark:bg-white/10 rounded-full blur-3xl pointer-events-none" />
+        {/* User Hero Banner Card with Orange Gradient Blend */}
+        <div className="rounded-2xl sm:rounded-3xl p-5 sm:p-8 relative overflow-hidden mb-6 sm:mb-8 bg-gradient-to-br from-[#FF6A00]/18 via-[#0D1E2C]/92 to-[#08121B]/95 border border-[#FF7A00]/30 shadow-[0_24px_60px_rgba(0,0,0,0.55)] backdrop-blur-xl">
+          <div className="absolute -top-16 -right-12 w-72 h-72 bg-[#FF6A00]/20 rounded-full blur-[90px] pointer-events-none" />
+          <div className="absolute -bottom-20 -left-16 w-64 h-64 bg-[#E67A3A]/14 rounded-full blur-[80px] pointer-events-none" />
 
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-6 text-center sm:text-left relative z-10">
-            {/* Avatar */}
-            <div className="relative">
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-tr from-black to-neutral-600 dark:from-white dark:to-neutral-400 p-0.5 shadow-xl">
-                <div className="w-full h-full rounded-2xl bg-white dark:bg-black flex items-center justify-center text-2xl sm:text-3xl font-black text-black dark:text-white">
+            {/* Avatar with Sunset Orange Gradient Frame */}
+            <div className="relative shrink-0">
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-tr from-[#E67A3A] via-[#FF6A00] to-[#FF9800] p-[2.5px] shadow-[0_10px_30px_rgba(255,106,0,0.32)]">
+                <div className="w-full h-full rounded-[13.5px] bg-[#08121B] flex items-center justify-center text-2xl sm:text-3xl font-['Poppins'] font-black text-white">
                   {userInitials}
                 </div>
               </div>
-              <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 border-2 border-white dark:border-black flex items-center justify-center">
-                <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-              </span>
             </div>
 
             {/* User Meta */}
             <div className="flex-1 min-w-0">
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1.5">
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-black dark:text-white break-words">
-                  {displayName}
-                </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-black text-white dark:bg-white dark:text-black">
-                  {isAdmin ? 'Super Admin' : (profile?.role || 'Adventurer')}
-                </span>
-              </div>
-
-              <p className="text-xs sm:text-sm text-neutral-600 dark:text-white/70 flex items-center justify-center sm:justify-start gap-1.5 break-all">
-                <Mail className="w-3.5 h-3.5 text-black dark:text-white flex-shrink-0" />
-                <span>{user?.email}</span>
+              <p className="text-[11px] sm:text-xs font-['Poppins'] font-bold uppercase tracking-[0.16em] text-[#FF9E64] mb-1">
+                {isAdmin ? 'Super Admin' : (profile?.role || 'Adventurer')} &middot; Member Profile
               </p>
 
-              {user?.created_at && (
-                <p className="text-[11px] sm:text-xs text-neutral-500 dark:text-white/50 mt-2 flex items-center justify-center sm:justify-start gap-1.5">
-                  <Calendar className="w-3 h-3 flex-shrink-0" />
-                  <span>Member since {new Date(user.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</span>
-                </p>
-              )}
+              <h1 className="font-['Poppins'] text-2xl sm:text-3xl font-black tracking-tight text-white break-words mb-2">
+                {displayName}
+              </h1>
+
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1.5 text-xs sm:text-sm text-[#F4E8D2]/80">
+                <span className="inline-flex items-center gap-1.5 break-all">
+                  <Mail className="w-3.5 h-3.5 text-[#FF9E64] flex-shrink-0" />
+                  <span>{user?.email}</span>
+                </span>
+
+                {user?.created_at && (
+                  <span className="inline-flex items-center gap-1.5 text-[#F4E8D2]/60 text-xs">
+                    <Calendar className="w-3.5 h-3.5 text-[#E67A3A] flex-shrink-0" />
+                    <span>
+                      Member since{' '}
+                      {new Date(user.created_at).toLocaleDateString('en-US', {
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </span>
+                  </span>
+                )}
+              </div>
             </div>
 
-            {/* Actions on Mobile/Desktop */}
+            {/* Admin CTA */}
             {isAdmin && (
-              <div className="w-full sm:w-auto pt-2 sm:pt-0">
+              <div className="w-full sm:w-auto pt-2 sm:pt-0 shrink-0">
                 <button
                   onClick={() => navigate('/admin')}
-                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-black hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-black font-bold text-xs uppercase tracking-wider border border-black/20 dark:border-white/25 shadow-lg flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="w-full sm:w-auto min-h-[42px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#E67A3A] to-[#FF6A00] hover:from-[#FF6A00] hover:to-[#ff8524] text-white font-['Poppins'] font-bold text-xs uppercase tracking-wider shadow-lg shadow-[#FF6A00]/25 flex items-center justify-center gap-2 cursor-pointer transition-all whitespace-nowrap"
                 >
                   <Shield className="w-4 h-4" />
                   <span>Admin Dashboard</span>
@@ -260,31 +258,33 @@ export const Profile: React.FC = () => {
         </div>
 
         {/* Profile Edit Form Card */}
-        <div className="glass-panel rounded-2xl sm:rounded-3xl p-5 sm:p-8 mb-6 sm:mb-8">
-          <div className="flex items-center justify-between mb-6 pb-4 border-b border-black/10 dark:border-white/10">
+        <div className="rounded-2xl sm:rounded-3xl p-5 sm:p-8 mb-6 sm:mb-8 bg-gradient-to-br from-[#0E1E2C]/92 via-[#0A1621]/95 to-[#08121B]/95 border border-white/12 shadow-[0_20px_50px_rgba(0,0,0,0.45)] backdrop-blur-xl relative overflow-hidden">
+          <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-[#FF7A00]/45 to-transparent pointer-events-none" />
+
+          <div className="flex items-center justify-between gap-3 mb-6 pb-4 border-b border-white/10">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-black dark:text-white uppercase tracking-wider">
+              <h2 className="font-['Poppins'] text-base sm:text-lg font-bold text-white uppercase tracking-wider">
                 Personal Information
               </h2>
-              <p className="text-xs text-neutral-500 dark:text-white/60 mt-0.5">
+              <p className="text-xs sm:text-sm text-[#F4E8D2]/65 mt-0.5">
                 Keep your adventure profile details accurate and up to date.
               </p>
             </div>
-            <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-white/[0.08] border border-black/10 dark:border-white/15 flex items-center justify-center text-black dark:text-white">
+            <div className="w-10 h-10 rounded-xl bg-[#FF6A00]/12 border border-[#FF6A00]/28 flex items-center justify-center text-[#FF9E64] shrink-0">
               <User className="w-4 h-4" />
             </div>
           </div>
 
           {saveSuccess && (
-            <div className="mb-6 p-3.5 rounded-xl bg-green-500/12 dark:bg-green-500/15 border border-green-400/40 text-green-700 dark:text-green-400 text-xs sm:text-sm flex items-center gap-2.5 animate-fadeIn">
-              <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+            <div className="mb-6 p-3.5 rounded-xl bg-emerald-950/60 border border-emerald-400/40 text-emerald-200 text-xs sm:text-sm flex items-center gap-2.5 animate-fadeIn">
+              <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-400" />
               <span>Profile updated successfully!</span>
             </div>
           )}
 
           {saveError && (
-            <div className="mb-6 p-3.5 rounded-xl bg-red-500/12 dark:bg-red-500/15 border border-red-400/40 text-red-600 dark:text-red-400 text-xs sm:text-sm flex items-center gap-2.5">
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <div className="mb-6 p-3.5 rounded-xl bg-red-950/65 border border-red-400/40 text-red-200 text-xs sm:text-sm flex items-center gap-2.5">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-400" />
               <span>{saveError}</span>
             </div>
           )}
@@ -292,89 +292,89 @@ export const Profile: React.FC = () => {
           <form onSubmit={handleSaveProfile} className="space-y-4 sm:space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-neutral-700 dark:text-white/80 uppercase tracking-wider mb-2">
+                <label className="block text-[11px] font-['Poppins'] font-bold text-[#F4E8D2]/80 uppercase tracking-wider mb-1.5">
                   First Name
                 </label>
-                <div className="relative">
+                <div className="relative group">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none z-10">
-                    <User className="h-4 w-4 text-neutral-400 dark:text-white/40" />
+                    <User className="h-4 w-4 text-[#F4E8D2]/45 group-focus-within:text-[#FF9E64] transition-colors" />
                   </div>
                   <input
                     type="text"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
                     placeholder="First Name"
-                    className="glass-input block w-full pl-10 pr-4 py-3 rounded-xl text-black dark:text-white placeholder-neutral-400 dark:placeholder-white/35 text-base sm:text-sm"
+                    className="block w-full min-h-[46px] pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 focus:border-[#FF6A00] focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/25 text-white placeholder-white/35 text-base sm:text-sm transition-colors"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-neutral-700 dark:text-white/80 uppercase tracking-wider mb-2">
+                <label className="block text-[11px] font-['Poppins'] font-bold text-[#F4E8D2]/80 uppercase tracking-wider mb-1.5">
                   Last Name
                 </label>
-                <div className="relative">
+                <div className="relative group">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none z-10">
-                    <User className="h-4 w-4 text-neutral-400 dark:text-white/40" />
+                    <User className="h-4 w-4 text-[#F4E8D2]/45 group-focus-within:text-[#FF9E64] transition-colors" />
                   </div>
                   <input
                     type="text"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
                     placeholder="Last Name"
-                    className="glass-input block w-full pl-10 pr-4 py-3 rounded-xl text-black dark:text-white placeholder-neutral-400 dark:placeholder-white/35 text-base sm:text-sm"
+                    className="block w-full min-h-[46px] pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 focus:border-[#FF6A00] focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/25 text-white placeholder-white/35 text-base sm:text-sm transition-colors"
                   />
                 </div>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-neutral-700 dark:text-white/80 uppercase tracking-wider mb-2">
+              <label className="block text-[11px] font-['Poppins'] font-bold text-[#F4E8D2]/80 uppercase tracking-wider mb-1.5">
                 Phone Number
               </label>
-              <div className="relative">
+              <div className="relative group">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none z-10">
-                  <Phone className="h-4 w-4 text-neutral-400 dark:text-white/40" />
+                  <Phone className="h-4 w-4 text-[#F4E8D2]/45 group-focus-within:text-[#FF9E64] transition-colors" />
                 </div>
                 <input
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+254 700 000 000"
-                  className="glass-input block w-full pl-10 pr-4 py-3 rounded-xl text-black dark:text-white placeholder-neutral-400 dark:placeholder-white/35 text-base sm:text-sm"
+                  className="block w-full min-h-[46px] pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 focus:border-[#FF6A00] focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/25 text-white placeholder-white/35 text-base sm:text-sm transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-neutral-700 dark:text-white/80 uppercase tracking-wider mb-2">
+              <label className="block text-[11px] font-['Poppins'] font-bold text-[#F4E8D2]/80 uppercase tracking-wider mb-1.5">
                 Email Address
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none z-10">
-                  <Mail className="h-4 w-4 text-neutral-400 dark:text-white/30" />
+                  <Mail className="h-4 w-4 text-[#F4E8D2]/35" />
                 </div>
                 <input
                   type="email"
                   disabled
                   value={user?.email || ''}
-                  className="glass-input block w-full pl-10 pr-4 py-3 rounded-xl text-neutral-500 dark:text-white/50 text-base sm:text-sm cursor-not-allowed"
+                  className="block w-full min-h-[46px] pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-[#F4E8D2]/55 text-base sm:text-sm cursor-not-allowed"
                 />
               </div>
-              <span className="text-[11px] text-neutral-500 dark:text-white/45 mt-1.5 block">
+              <span className="text-[11px] text-[#F4E8D2]/50 mt-1.5 block">
                 Email is tied to your primary authentication provider.
               </span>
             </div>
 
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
-              <span className="text-xs text-neutral-500 dark:text-white/55 order-2 sm:order-1">
+              <span className="text-xs text-[#F4E8D2]/55 order-2 sm:order-1">
                 All changes save directly to your account.
               </span>
 
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full sm:w-auto min-h-[46px] px-6 py-3 rounded-xl bg-black hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-black font-bold text-xs sm:text-sm uppercase tracking-wider transition-all shadow-lg border border-black/20 dark:border-white/25 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 order-1 sm:order-2 cursor-pointer"
+                className="w-full sm:w-auto min-h-[46px] px-6 py-3 rounded-xl bg-gradient-to-r from-[#E67A3A] to-[#FF6A00] hover:from-[#FF6A00] hover:to-[#ff8524] text-white font-['Poppins'] font-bold text-xs sm:text-sm uppercase tracking-wider transition-all shadow-lg shadow-[#FF6A00]/25 hover:shadow-[#FF6A00]/40 flex items-center justify-center gap-2 active:scale-[0.985] disabled:opacity-50 order-1 sm:order-2 cursor-pointer whitespace-nowrap"
               >
                 {saving ? (
                   <>
@@ -396,16 +396,16 @@ export const Profile: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
           <Link
             to="/#packages"
-            className="glass-card p-5 rounded-2xl hover:border-black/45 dark:hover:border-white/45 transition-all group flex items-center gap-4"
+            className="p-5 rounded-2xl bg-[#0C1A26]/80 border border-white/12 hover:border-[#FF7A00]/45 hover:bg-gradient-to-br hover:from-[#FF6A00]/14 hover:to-[#0C1A26]/95 transition-all group flex items-center gap-4 shadow-[0_12px_32px_rgba(0,0,0,0.35)]"
           >
-            <div className="w-12 h-12 rounded-xl bg-black/8 dark:bg-white/10 border border-black/15 dark:border-white/20 text-black dark:text-white flex items-center justify-center group-hover:scale-105 transition-transform flex-shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-[#FF6A00]/12 border border-[#FF6A00]/28 text-[#FF9E64] flex items-center justify-center group-hover:scale-105 group-hover:bg-[#FF6A00]/20 transition-all flex-shrink-0">
               <Compass className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="font-bold text-sm text-black dark:text-white group-hover:opacity-75 transition-opacity">
+              <h3 className="font-['Poppins'] font-bold text-sm text-white group-hover:text-[#FF9E64] transition-colors">
                 Browse Experiences
               </h3>
-              <p className="text-xs text-neutral-600 dark:text-white/65 mt-0.5">
+              <p className="text-xs text-[#F4E8D2]/65 mt-0.5">
                 Explore packages, road trips, and safari tours.
               </p>
             </div>
@@ -413,16 +413,16 @@ export const Profile: React.FC = () => {
 
           <Link
             to="/#events"
-            className="glass-card p-5 rounded-2xl hover:border-black/45 dark:hover:border-white/45 transition-all group flex items-center gap-4"
+            className="p-5 rounded-2xl bg-[#0C1A26]/80 border border-white/12 hover:border-[#FF7A00]/45 hover:bg-gradient-to-br hover:from-[#FF6A00]/14 hover:to-[#0C1A26]/95 transition-all group flex items-center gap-4 shadow-[0_12px_32px_rgba(0,0,0,0.35)]"
           >
-            <div className="w-12 h-12 rounded-xl bg-black/8 dark:bg-white/10 border border-black/15 dark:border-white/20 text-black dark:text-white flex items-center justify-center group-hover:scale-105 transition-transform flex-shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-[#FF6A00]/12 border border-[#FF6A00]/28 text-[#FF9E64] flex items-center justify-center group-hover:scale-105 group-hover:bg-[#FF6A00]/20 transition-all flex-shrink-0">
               <Calendar className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="font-bold text-sm text-black dark:text-white group-hover:opacity-75 transition-opacity">
+              <h3 className="font-['Poppins'] font-bold text-sm text-white group-hover:text-[#FF9E64] transition-colors">
                 Live Events & Tickets
               </h3>
-              <p className="text-xs text-neutral-600 dark:text-white/65 mt-0.5">
+              <p className="text-xs text-[#F4E8D2]/65 mt-0.5">
                 Book your seats for upcoming adventure gatherings.
               </p>
             </div>
@@ -430,21 +430,21 @@ export const Profile: React.FC = () => {
 
           <button
             onClick={openCart}
-            className="glass-card p-5 rounded-2xl hover:border-black/45 dark:hover:border-white/45 transition-all group flex items-center gap-4 text-left cursor-pointer"
+            className="p-5 rounded-2xl bg-[#0C1A26]/80 border border-white/12 hover:border-[#FF7A00]/45 hover:bg-gradient-to-br hover:from-[#FF6A00]/14 hover:to-[#0C1A26]/95 transition-all group flex items-center gap-4 text-left cursor-pointer shadow-[0_12px_32px_rgba(0,0,0,0.35)]"
           >
-            <div className="w-12 h-12 rounded-xl bg-black/8 dark:bg-white/10 border border-black/15 dark:border-white/20 text-black dark:text-white flex items-center justify-center group-hover:scale-105 transition-transform flex-shrink-0 relative">
+            <div className="w-12 h-12 rounded-xl bg-[#FF6A00]/12 border border-[#FF6A00]/28 text-[#FF9E64] flex items-center justify-center group-hover:scale-105 group-hover:bg-[#FF6A00]/20 transition-all flex-shrink-0 relative">
               <ShoppingBag className="w-6 h-6" />
               {totalCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-black dark:bg-white text-white dark:text-black font-bold text-[10px] flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#FF6A00] text-white font-bold text-[10px] tabular-nums flex items-center justify-center shadow">
                   {totalCount}
                 </span>
               )}
             </div>
             <div>
-              <h3 className="font-bold text-sm text-black dark:text-white group-hover:opacity-75 transition-opacity">
+              <h3 className="font-['Poppins'] font-bold text-sm text-white group-hover:text-[#FF9E64] transition-colors">
                 Your Shopping Cart
               </h3>
-              <p className="text-xs text-neutral-600 dark:text-white/65 mt-0.5">
+              <p className="text-xs text-[#F4E8D2]/65 mt-0.5">
                 {totalCount > 0 ? `${totalCount} item(s) ready for checkout` : 'Browse official adventure merchandise'}
               </p>
             </div>
@@ -453,20 +453,20 @@ export const Profile: React.FC = () => {
 
         {/* Event Bus Tickets & QR Passes */}
         {myTickets.length > 0 && (
-          <div className="glass-panel rounded-2xl sm:rounded-3xl p-5 sm:p-8 mb-6">
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-black/10 dark:border-white/10">
+          <div className="rounded-2xl sm:rounded-3xl p-5 sm:p-8 mb-6 bg-gradient-to-br from-[#FF6A00]/10 via-[#0C1A26]/92 to-[#08121B]/95 border border-[#FF6A00]/25 shadow-[0_20px_50px_rgba(0,0,0,0.45)] backdrop-blur-xl">
+            <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
               <div className="flex items-center gap-2.5">
                 <Ticket className="w-5 h-5 text-[#FF6A00]" />
                 <div>
-                  <h3 className="text-sm sm:text-base font-bold text-black dark:text-white uppercase tracking-wider">
+                  <h3 className="font-['Poppins'] text-sm sm:text-base font-bold text-white uppercase tracking-wider">
                     Your Live Event Bus Passes
                   </h3>
-                  <p className="text-xs text-neutral-500 dark:text-white/55 mt-0.5">
+                  <p className="text-xs text-[#F4E8D2]/60 mt-0.5">
                     Confirmed bus seat reservations and scannable boarding QR codes.
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-bold text-[#FF6A00] px-2.5 py-1 rounded-full bg-[#FF6A00]/12 border border-[#FF6A00]/30">
+              <span className="text-xs font-bold text-[#FF9E64] tabular-nums whitespace-nowrap">
                 {myTickets.length} {myTickets.length === 1 ? 'Ticket' : 'Tickets'}
               </span>
             </div>
@@ -475,25 +475,25 @@ export const Profile: React.FC = () => {
               {myTickets.map((t) => (
                 <div
                   key={t.id}
-                  className="p-4 rounded-xl bg-neutral-50 dark:bg-white/[0.05] border border-black/10 dark:border-white/15 flex items-center gap-3.5 text-xs"
+                  className="p-4 rounded-xl bg-white/[0.04] border border-white/12 flex items-center gap-3.5 text-xs"
                 >
                   {ticketQrUrls[t.ticket_code] && (
                     <img
                       src={ticketQrUrls[t.ticket_code]}
                       alt={`QR Ticket ${t.ticket_code}`}
-                      className="w-20 h-20 rounded-lg bg-white p-1 border border-black/10 shrink-0"
+                      className="w-20 h-20 rounded-lg bg-white p-1 border border-white/20 shrink-0"
                     />
                   )}
                   <div className="min-w-0 space-y-1">
-                    <div className="font-bold text-black dark:text-white truncate">
+                    <div className="font-bold text-white truncate">
                       {t.events?.title || 'Live Event'}
                     </div>
-                    <div className="text-neutral-600 dark:text-white/70 truncate">
-                      {t.event_buses?.display_name || 'Assigned Bus'} · <strong>Seat {t.seat_number}</strong>
+                    <div className="text-[#F4E8D2]/75 truncate">
+                      {t.event_buses?.display_name || 'Assigned Bus'} &middot; <strong>Seat {t.seat_number}</strong>
                     </div>
-                    <div className="font-mono text-[11px] font-bold text-[#FF6A00]">{t.ticket_code}</div>
-                    <div className="text-[10px] text-neutral-500 dark:text-white/50">
-                      Ref: {t.bookings?.booking_reference || 'Confirmed'} · KES {Number(t.unit_price || 0).toLocaleString()}
+                    <div className="font-mono text-[11px] font-bold text-[#FF9E64]">{t.ticket_code}</div>
+                    <div className="text-[10px] text-[#F4E8D2]/55 tabular-nums">
+                      Ref: {t.bookings?.booking_reference || 'Confirmed'} &middot; KES {Number(t.unit_price || 0).toLocaleString()}
                     </div>
                   </div>
                 </div>
@@ -504,40 +504,40 @@ export const Profile: React.FC = () => {
 
         {/* Recent Purchases & Orders */}
         {orders && orders.length > 0 && (
-          <div className="glass-panel rounded-2xl sm:rounded-3xl p-5 sm:p-8 mb-6">
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-black/10 dark:border-white/10">
+          <div className="rounded-2xl sm:rounded-3xl p-5 sm:p-8 mb-6 bg-gradient-to-br from-[#0E1E2C]/92 via-[#0A1621]/95 to-[#08121B]/95 border border-white/12 shadow-[0_20px_50px_rgba(0,0,0,0.45)] backdrop-blur-xl">
+            <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
               <div>
-                <h3 className="text-sm sm:text-base font-bold text-black dark:text-white uppercase tracking-wider">
+                <h3 className="font-['Poppins'] text-sm sm:text-base font-bold text-white uppercase tracking-wider">
                   Recent Direct Purchases
                 </h3>
-                <p className="text-xs text-neutral-500 dark:text-white/55 mt-0.5">
+                <p className="text-xs text-[#F4E8D2]/60 mt-0.5">
                   Track your official Certified Adventures gear deliveries.
                 </p>
               </div>
-              <span className="text-xs font-bold text-black dark:text-white px-2.5 py-1 rounded-full bg-black/8 dark:bg-white/12 border border-black/15 dark:border-white/25">
+              <span className="text-xs font-bold text-[#FF9E64] tabular-nums whitespace-nowrap">
                 {orders.length} {orders.length === 1 ? 'Order' : 'Orders'}
               </span>
             </div>
 
             <div className="space-y-3">
               {orders.map((ord) => (
-                <div key={ord.orderId} className="p-4 rounded-xl bg-neutral-50 dark:bg-white/[0.05] border border-black/10 dark:border-white/15 space-y-2 text-xs">
+                <div key={ord.orderId} className="p-4 rounded-xl bg-white/[0.04] border border-white/12 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-black dark:text-white font-bold">{ord.orderId}</span>
-                    <span className="text-green-600 dark:text-green-400 font-bold capitalize bg-green-500/12 px-2 py-0.5 rounded-full text-[10px] border border-green-500/25">
+                    <span className="font-mono text-white font-bold">{ord.orderId}</span>
+                    <span className="text-emerald-300 font-semibold capitalize text-[11px]">
                       {ord.status}
                     </span>
                   </div>
-                  <div className="text-neutral-800 dark:text-white/85">
+                  <div className="text-[#F4E8D2]/85">
                     {ord.items.map((it, i) => (
                       <span key={i} className="mr-3">
                         {it.quantity}x {it.name} ({it.size || 'STD'})
                       </span>
                     ))}
                   </div>
-                  <div className="pt-2 border-t border-black/10 dark:border-white/10 flex justify-between text-neutral-500 dark:text-white/55 text-[11px]">
-                    <span>{new Date(ord.date).toLocaleDateString()} • {ord.paymentMethod}</span>
-                    <strong className="text-black dark:text-white">KES {ord.total.toLocaleString()}</strong>
+                  <div className="pt-2 border-t border-white/10 flex justify-between text-[#F4E8D2]/60 text-[11px] tabular-nums">
+                    <span>{new Date(ord.date).toLocaleDateString()} &middot; {ord.paymentMethod}</span>
+                    <strong className="text-[#FF9E64]">KES {ord.total.toLocaleString()}</strong>
                   </div>
                 </div>
               ))}

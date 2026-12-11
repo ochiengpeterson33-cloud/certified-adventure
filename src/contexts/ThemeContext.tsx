@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect } from 'react';
 
-export type ThemeMode = 'light' | 'dark';
+export type ThemeMode = 'dark';
 
 interface ThemeContextType {
   theme: ThemeMode;
@@ -15,49 +15,34 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 const STORAGE_KEY = 'certified_theme';
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [theme, setThemeState] = useState<ThemeMode>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved === 'light' || saved === 'dark') {
-        return saved;
-      }
-    } catch {
-      // ignore storage access issues
-    }
-    return 'dark';
-  });
+  const theme: ThemeMode = 'dark';
 
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-      root.classList.remove('light');
-    } else {
-      root.classList.add('light');
-      root.classList.remove('dark');
-    }
-    root.setAttribute('data-theme', theme);
+    root.classList.add('dark');
+    root.classList.remove('light');
+    root.setAttribute('data-theme', 'dark');
     try {
-      localStorage.setItem(STORAGE_KEY, theme);
+      localStorage.setItem(STORAGE_KEY, 'dark');
     } catch {
-      // ignore
+      // ignore storage access issues
     }
-  }, [theme]);
+  }, []);
 
-  const setTheme = (mode: ThemeMode) => {
-    setThemeState(mode);
+  const setTheme = (_mode: ThemeMode) => {
+    // Dark mode is permanently enabled
   };
 
   const toggleTheme = () => {
-    setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    // Light mode has been removed
   };
 
   return (
     <ThemeContext.Provider
       value={{
         theme,
-        isDark: theme === 'dark',
-        isLight: theme === 'light',
+        isDark: true,
+        isLight: false,
         toggleTheme,
         setTheme,
       }}

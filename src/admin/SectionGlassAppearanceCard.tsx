@@ -4,8 +4,6 @@ import {
   Upload,
   X,
   Sliders,
-  Sun,
-  Moon,
   RotateCcw,
   Save,
   Loader2,
@@ -93,7 +91,7 @@ export const SectionGlassAppearanceCard: React.FC<SectionGlassAppearanceCardProp
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [previewDark, setPreviewDark] = useState(true);
+  const previewDark = true;
 
   const [config, setConfig] = useState<SectionAppearanceConfig>({
     section_bg_type: defaultBgImage ? 'image' : 'none',
@@ -429,30 +427,6 @@ export const SectionGlassAppearanceCard: React.FC<SectionGlassAppearanceCardProp
                     <span className="text-xs font-bold uppercase tracking-wider text-gray-600">
                       Live Glass Card Preview
                     </span>
-                    <div className="inline-flex rounded-lg bg-gray-100 p-0.5 border border-gray-200">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewDark(false)}
-                        className={`px-2 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
-                          !previewDark
-                            ? 'bg-white text-gray-900 shadow-xs'
-                            : 'text-gray-500 hover:text-gray-800'
-                        }`}
-                      >
-                        <Sun className="w-3 h-3 text-[#FF6A00]" /> Light
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPreviewDark(true)}
-                        className={`px-2 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
-                          previewDark
-                            ? 'bg-[#08121B] text-white shadow-xs'
-                            : 'text-gray-500 hover:text-gray-800'
-                        }`}
-                      >
-                        <Moon className="w-3 h-3 text-[#FF6A00]" /> Dark
-                      </button>
-                    </div>
                   </div>
 
                   <div

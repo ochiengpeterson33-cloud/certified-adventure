@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams, Link } from 'react-router-dom';
-import { Save, Plus, Trash2, CheckCircle2, Loader2, Upload, Image as ImageIcon, Video, X, AlertCircle, Sparkles, ArrowUp, ArrowDown, Vote, RotateCcw, Clock, Copy, Sliders, Sun, Moon, ArrowRight, MapPin, Eye, EyeOff, Search, ExternalLink } from 'lucide-react';
+import { Save, Plus, Trash2, CheckCircle2, Loader2, Upload, Image as ImageIcon, Video, X, AlertCircle, Sparkles, ArrowUp, ArrowDown, Vote, RotateCcw, Clock, Copy, Sliders, ArrowRight, MapPin, Eye, EyeOff, Search, ExternalLink } from 'lucide-react';
 import { useDropzone } from 'react-dropzone';
 import { motion } from 'motion/react';
 import {
@@ -342,7 +342,7 @@ export function HomepageManager({ initialTab = 'visibility' }: HomepageManagerPr
   const [visibilitySearch, setVisibilitySearch] = useState('');
   const [socialConfig, setSocialConfig] = useState<SocialLinksConfig>(() => parseSocialLinksConfig(null));
   const [experiences, setExperiences] = useState<Record<string, any>>({});
-  const [previewExpDark, setPreviewExpDark] = useState(true);
+  const previewExpDark = true;
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -971,26 +971,6 @@ export function HomepageManager({ initialTab = 'visibility' }: HomepageManagerPr
               <span className="text-xs font-bold uppercase tracking-wider text-gray-600">
                 Live Glass Card Preview
               </span>
-              <div className="inline-flex rounded-lg bg-gray-100 p-0.5 border border-gray-200">
-                <button
-                  type="button"
-                  onClick={() => setPreviewExpDark(false)}
-                  className={`px-2 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
-                    !previewExpDark ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-800'
-                  }`}
-                >
-                  <Sun className="w-3 h-3 text-[#FF6A00]" /> Light
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewExpDark(true)}
-                  className={`px-2 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
-                    previewExpDark ? 'bg-[#08121B] text-white shadow-sm' : 'text-gray-500 hover:text-gray-800'
-                  }`}
-                >
-                  <Moon className="w-3 h-3 text-[#FF6A00]" /> Dark
-                </button>
-              </div>
             </div>
 
             <div

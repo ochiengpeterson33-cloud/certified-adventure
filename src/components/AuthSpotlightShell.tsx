@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, Compass, Calendar, ShieldCheck, Sun, Moon } from 'lucide-react';
+import { ArrowLeft, Compass, Calendar, ShieldCheck } from 'lucide-react';
 import {
   DEFAULT_AUTH_PAGE_THEME,
   useAuthPageBackground,
@@ -27,7 +27,7 @@ export const AuthSpotlightShell: React.FC<AuthSpotlightShellProps> = ({
   const { data: authTheme } = useAuthPageBackground();
   const { data: dbSlides } = useHeroSlides();
   const { data: dbVideos } = useHeroVideos();
-  const { isDark, toggleTheme } = useTheme();
+  const { isDark } = useTheme();
   const location = useLocation();
 
   const theme = authTheme ?? DEFAULT_AUTH_PAGE_THEME;
@@ -128,23 +128,9 @@ export const AuthSpotlightShell: React.FC<AuthSpotlightShellProps> = ({
           </Link>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-100 hover:bg-orange-50 dark:bg-white/[0.06] dark:hover:bg-[#E67A3A]/15 text-slate-700 dark:text-[#F4E8D2] hover:text-[#F97316] dark:hover:text-[#FF9E64] flex items-center justify-center transition-all duration-200 border border-slate-200/80 dark:border-white/15 cursor-pointer"
-            >
-              {isDark ? (
-                <Sun className="w-[17px] h-[17px] text-[#FF7A00]" />
-              ) : (
-                <Moon className="w-[17px] h-[17px] text-slate-700" />
-              )}
-            </button>
-
             <Link
               to="/"
-              className="min-h-[40px] sm:min-h-[42px] px-3.5 sm:px-4 rounded-xl bg-slate-900/[0.05] hover:bg-orange-50 dark:bg-white/[0.06] dark:hover:bg-[#E67A3A]/15 border border-slate-200/80 dark:border-white/15 text-xs sm:text-sm font-semibold text-slate-800 dark:text-[#F4E8D2] hover:text-[#E67A3A] dark:hover:text-[#FF9E64] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+              className="min-h-[40px] sm:min-h-[42px] px-3.5 sm:px-4 rounded-xl bg-white/[0.06] hover:bg-[#E67A3A]/15 border border-white/15 text-xs sm:text-sm font-semibold text-[#F4E8D2] hover:text-[#FF9E64] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="hidden xs:inline sm:inline">Back to Website</span>

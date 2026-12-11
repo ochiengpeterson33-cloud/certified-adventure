@@ -5,7 +5,7 @@ import {
   Instagram, MessageCircle, Youtube,
   Search, User, Heart, ShoppingCart, 
   Menu, X, ArrowRight, ChevronDown, LogOut, Shield, UserPlus,
-  Sun, Moon, Compass
+  Compass, Home, Map, Image as ImageIcon, Calendar, ShoppingBag, Info, Ticket
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '../contexts/AuthContext';
@@ -36,7 +36,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
   const { user, profile, isAdmin, signOut } = useAuth();
   const { openCart, totalCount } = useCart();
-  const { isDark, toggleTheme } = useTheme();
+  const { isDark } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -365,19 +365,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
           {/* 3. Dedicated Right Action Icons & CTA Container (Desktop xl+) */}
           <div className="hidden xl:flex items-center gap-2 min-[1400px]:gap-3 2xl:gap-4 shrink-0">
             <div className="flex items-center gap-0.5 min-[1400px]:gap-1 2xl:gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                className="w-8 h-8 min-[1400px]:w-9 min-[1400px]:h-9 2xl:w-10 2xl:h-10 rounded-full bg-slate-100 hover:bg-orange-50 dark:bg-white/[0.06] dark:hover:bg-[#E67A3A]/15 text-slate-700 dark:text-[#F4E8D2] hover:text-[#F97316] dark:hover:text-[#FF9E64] flex items-center justify-center transition-all duration-200 group relative shrink-0 cursor-pointer border border-slate-200/80 dark:border-white/15"
-              >
-                {isDark ? (
-                  <Sun className="w-[16px] h-[16px] min-[1400px]:w-[17px] min-[1400px]:h-[17px] 2xl:w-[18px] 2xl:h-[18px] text-[#FF7A00] transition-transform group-hover:rotate-45" />
-                ) : (
-                  <Moon className="w-[16px] h-[16px] min-[1400px]:w-[17px] min-[1400px]:h-[17px] 2xl:w-[18px] 2xl:h-[18px] text-slate-700 transition-transform group-hover:-rotate-12" />
-                )}
-              </button>
               {[
                 { icon: Search, label: 'Search', onClick: () => {} },
                 { icon: User, label: 'User Profile', onClick: handleUserClick },
@@ -416,19 +403,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
           <div className="flex xl:hidden items-center gap-2 sm:gap-3 relative z-50 shrink-0">
             {/* Tablet Action Icons (md to < xl) */}
             <div className="hidden md:flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                className="w-9 h-9 rounded-full bg-slate-100 hover:bg-orange-50 dark:bg-white/[0.06] dark:hover:bg-[#E67A3A]/15 text-slate-700 dark:text-[#F4E8D2] hover:text-[#F97316] dark:hover:text-[#FF9E64] flex items-center justify-center transition-all duration-200 group relative shrink-0 cursor-pointer border border-slate-200/80 dark:border-white/15"
-              >
-                {isDark ? (
-                  <Sun className="w-[17px] h-[17px] text-[#FF7A00]" />
-                ) : (
-                  <Moon className="w-[17px] h-[17px] text-slate-700" />
-                )}
-              </button>
               {[
                 { icon: Search, label: 'Search', onClick: () => {} },
                 { icon: User, label: 'User Profile', onClick: handleUserClick },
@@ -506,10 +480,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
               transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
               onClick={() => setMobileMenuOpen(false)}
               aria-hidden="true"
-              className="fixed inset-0 bg-[#08121B]/65 backdrop-blur-[3px]"
+              className="fixed inset-0 bg-[#040A10]/70 backdrop-blur-[3px]"
             />
 
-            {/* Right Slide-In Drawer Panel (88% width on phones, max 400px on tablet/desktop) */}
+            {/* Right Slide-In Drawer Panel */}
             <motion.aside
               id="mobile-navigation-drawer"
               role="dialog"
@@ -519,66 +493,84 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-              className={`fixed top-0 right-0 bottom-0 w-[88vw] max-w-[400px] flex flex-col shadow-[-24px_0_60px_rgba(8,18,27,0.28)] overflow-hidden ${
-                isDark
-                  ? 'bg-[#08121B] text-[#F4E8D2] border-l border-white/10'
-                  : 'bg-white text-slate-900 border-l border-slate-200/90'
-              }`}
+              className="fixed top-0 right-0 bottom-0 w-[82vw] max-w-[330px] flex flex-col bg-[#08121B] text-[#F4E8D2] border-l border-white/10 shadow-[-24px_0_60px_rgba(0,0,0,0.65)] overflow-hidden"
             >
-              {/* Drawer Header */}
+              {/* Subtle Curved Decorative Rings in Top-Left Corner */}
               <div
-                className={`px-5 py-4 flex items-center justify-between gap-3 border-b shrink-0 ${
-                  isDark ? 'border-white/10' : 'border-slate-100'
-                }`}
-              >
-                <div
-                  onClick={() => handleLinkClick('home')}
-                  className="cursor-pointer min-w-0"
-                >
-                  <Logo variant="full" darkText={!isDark} showTagline={false} compactHeader={true} />
-                </div>
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute -top-16 -left-12 w-44 h-44 rounded-full border-[12px] border-[#FF7A00]/[0.05]"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute -top-8 -left-6 w-28 h-28 rounded-full border border-[#FF7A00]/12"
+              />
 
+              {/* Top User / Brand Identity Header */}
+              <div className="relative z-10 px-6 pt-8 pb-5 shrink-0">
                 <button
-                  ref={drawerCloseButtonRef}
                   type="button"
-                  onClick={() => setMobileMenuOpen(false)}
-                  aria-label="Close navigation menu"
-                  className={`w-11 h-11 rounded-xl border flex items-center justify-center transition-colors duration-200 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] ${
-                    isDark
-                      ? 'bg-white/5 border-white/10 text-[#F4E8D2] hover:bg-[#FF7A00] hover:border-[#FF7A00] hover:text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-orange-50 hover:border-[#FF7A00]/40 hover:text-[#FF7A00]'
-                  }`}
+                  onClick={handleUserClick}
+                  className="flex items-center gap-3.5 text-left w-full group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] rounded-2xl"
                 >
-                  <X className="w-5 h-5" aria-hidden="true" />
+                  {user ? (
+                    <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-[#E67A3A] via-[#FF6A00] to-[#FF9800] p-[2px] shadow-lg shadow-[#FF6A00]/25 shrink-0">
+                      <div className="w-full h-full rounded-full bg-[#0C1A26] flex items-center justify-center font-bold text-lg text-white">
+                        {((profile?.first_name ? profile.first_name[0] : '') +
+                          (profile?.last_name ? profile.last_name[0] : '')) ||
+                          user.email?.[0]?.toUpperCase() ||
+                          'U'}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="w-14 h-14 rounded-full bg-[#0C1A26] border-2 border-[#FF7A00]/45 flex items-center justify-center shadow-lg shadow-[#FF6A00]/15 shrink-0 overflow-hidden p-1.5">
+                      <Logo variant="compact" darkText={false} />
+                    </div>
+                  )}
+
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-bold text-white truncate group-hover:text-[#FF9E64] transition-colors">
+                      {user
+                        ? profile?.first_name
+                          ? `${profile.first_name} ${profile.last_name || ''}`.trim()
+                          : user.email?.split('@')[0]
+                        : 'Certified Adventures'}
+                    </p>
+                    <p className="text-xs text-[#F4E8D2]/55 truncate mt-0.5">
+                      {user ? user.email : 'Sign in · Member access'}
+                    </p>
+                  </div>
                 </button>
               </div>
 
-              {/* Scrollable Navigation & Account Body */}
-              <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 flex flex-col gap-6">
-                {/* Primary Navigation Links */}
-                <nav aria-label="Mobile Navigation" className="flex flex-col">
-                  <p
-                    className={`px-2 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] ${
-                      isDark ? 'text-white/45' : 'text-slate-400'
-                    }`}
-                  >
-                    Explore
-                  </p>
-                  <ul
-                    className={`divide-y ${
-                      isDark ? 'divide-white/[0.07]' : 'divide-slate-100'
-                    }`}
-                  >
+              {/* Scrollable Clean Divided Menu List */}
+              <div className="relative z-10 flex-1 overflow-y-auto overscroll-contain px-6 pb-4">
+                <nav aria-label="Mobile Navigation">
+                  <ul className="divide-y divide-white/[0.08]">
                     {navLinks.map((link, idx) => {
                       const isActive = activeSection === link.id;
+                      const label =
+                        link.name.charAt(0).toUpperCase() + link.name.slice(1).toLowerCase();
+                      const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+                        home: Home,
+                        experiences: Compass,
+                        packages: Map,
+                        destinations: MapPin,
+                        gallery: ImageIcon,
+                        events: Calendar,
+                        merch: ShoppingBag,
+                        about: Info,
+                        contact: Mail,
+                      };
+                      const IconComponent = iconMap[link.id] || Compass;
+
                       return (
                         <motion.li
                           key={link.id}
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
+                          initial={{ opacity: 0, x: 8 }}
+                          animate={{ opacity: 1, x: 0 }}
                           transition={{
-                            duration: 0.28,
-                            delay: 0.05 + idx * 0.025,
+                            duration: 0.24,
+                            delay: 0.03 + idx * 0.02,
                             ease: [0.16, 1, 0.3, 1],
                           }}
                         >
@@ -586,277 +578,167 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
                             type="button"
                             onClick={() => handleLinkClick(link.id)}
                             aria-current={isActive ? 'page' : undefined}
-                            className={`w-full min-h-[48px] px-3 py-3 my-0.5 rounded-xl flex items-center justify-between gap-3 text-left transition-colors duration-200 group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] ${
+                            className={`w-full min-h-[46px] py-3 flex items-center gap-3.5 text-left transition-colors duration-200 group cursor-pointer focus:outline-none focus-visible:text-[#FF9E64] ${
                               isActive
-                                ? isDark
-                                  ? 'bg-[#FF7A00]/15 text-[#FF7A00]'
-                                  : 'bg-orange-50/90 text-[#FF7A00]'
-                                : isDark
-                                ? 'text-[#F4E8D2] hover:bg-white/[0.05] hover:text-[#FF7A00] active:bg-white/[0.08]'
-                                : 'text-slate-800 hover:bg-slate-50 hover:text-[#FF7A00] active:bg-orange-50/60'
+                                ? 'text-[#FF9E64]'
+                                : 'text-[#F4E8D2]/90 hover:text-[#FF9E64]'
                             }`}
                           >
-                            <span className="flex items-center gap-3 min-w-0">
-                              <span
-                                aria-hidden="true"
-                                className={`w-1.5 h-1.5 rounded-full transition-colors shrink-0 ${
-                                  isActive
-                                    ? 'bg-[#FF7A00]'
-                                    : isDark
-                                    ? 'bg-white/20 group-hover:bg-[#FF7A00]'
-                                    : 'bg-slate-300 group-hover:bg-[#FF7A00]'
-                                }`}
-                              />
-                              <span className="text-[15px] font-semibold tracking-wide truncate">
-                                {link.name}
-                              </span>
-                            </span>
-
-                            <ArrowRight
-                              aria-hidden="true"
-                              className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                            <span
+                              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                                 isActive
-                                  ? 'text-[#FF7A00] translate-x-0.5'
-                                  : isDark
-                                  ? 'text-white/30 group-hover:text-[#FF7A00] group-hover:translate-x-1'
-                                  : 'text-slate-300 group-hover:text-[#FF7A00] group-hover:translate-x-1'
+                                  ? 'bg-[#FF6A00]/20 text-[#FF7A00]'
+                                  : 'bg-[#FF7A00]/10 text-[#FF9E64]/85 group-hover:bg-[#FF6A00]/20 group-hover:text-[#FF7A00]'
                               }`}
-                            />
+                            >
+                              <IconComponent className="w-[16px] h-[16px]" aria-hidden="true" />
+                            </span>
+                            <span className="text-[14px] font-medium tracking-normal truncate">
+                              {label}
+                            </span>
                           </button>
                         </motion.li>
                       );
                     })}
-                  </ul>
-                </nav>
 
-                {/* Quick Utilities (Appearance & Cart) */}
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.28, delay: 0.26, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex flex-col gap-2.5"
-                >
-                  <p
-                    className={`px-2 text-[11px] font-semibold uppercase tracking-[0.16em] ${
-                      isDark ? 'text-white/45' : 'text-slate-400'
-                    }`}
-                  >
-                    Preferences &amp; Bag
-                  </p>
-
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={toggleTheme}
-                      className={`min-h-[46px] px-3.5 py-2.5 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-colors duration-200 cursor-pointer active:scale-[0.98] ${
-                        isDark
-                          ? 'bg-white/[0.04] border-white/10 text-[#F4E8D2] hover:border-[#FF7A00]/60'
-                          : 'bg-slate-50 border-slate-200 text-slate-800 hover:border-[#FF7A00]/50 hover:bg-orange-50/40'
-                      }`}
-                    >
-                      {isDark ? (
-                        <>
-                          <Sun className="w-4 h-4 text-[#FF7A00] shrink-0" aria-hidden="true" />
-                          <span>Light Mode</span>
-                        </>
-                      ) : (
-                        <>
-                          <Moon className="w-4 h-4 text-[#FF7A00] shrink-0" aria-hidden="true" />
-                          <span>Dark Mode</span>
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        openCart();
-                      }}
-                      className={`min-h-[46px] px-3.5 py-2.5 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-colors duration-200 cursor-pointer active:scale-[0.98] relative ${
-                        isDark
-                          ? 'bg-white/[0.04] border-white/10 text-[#F4E8D2] hover:border-[#FF7A00]/60'
-                          : 'bg-slate-50 border-slate-200 text-slate-800 hover:border-[#FF7A00]/50 hover:bg-orange-50/40'
-                      }`}
-                    >
-                      <ShoppingCart className="w-4 h-4 text-[#FF7A00] shrink-0" aria-hidden="true" />
-                      <span>Cart</span>
-                      {totalCount > 0 && (
-                        <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF7A00] text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
-                          {totalCount}
-                        </span>
-                      )}
-                    </button>
-                  </div>
-                </motion.div>
-
-                {/* Account Section */}
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.28, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                  className={`p-4 rounded-2xl border ${
-                    isDark
-                      ? 'bg-white/[0.03] border-white/10'
-                      : 'bg-slate-50/80 border-slate-200/80'
-                  }`}
-                >
-                  {user ? (
-                    <div className="flex flex-col gap-3">
+                    {/* Book Your Seat */}
+                    <li>
                       <button
                         type="button"
                         onClick={() => {
                           setMobileMenuOpen(false);
-                          navigate('/profile');
+                          onOpenBookingModal();
                         }}
-                        className="flex items-center gap-3 text-left cursor-pointer group w-full"
+                        className="w-full min-h-[46px] py-3 flex items-center gap-3.5 text-left text-[#F4E8D2]/90 hover:text-[#FF9E64] transition-colors duration-200 group cursor-pointer focus:outline-none"
                       >
-                        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#FF7A00] to-[#FF9800] text-white flex items-center justify-center font-bold text-sm shadow-md shadow-[#FF7A00]/25 shrink-0">
-                          {(profile?.first_name ? profile.first_name[0] : '') || user.email?.[0]?.toUpperCase() || 'U'}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p
-                            className={`text-sm font-bold truncate group-hover:text-[#FF7A00] transition-colors ${
-                              isDark ? 'text-[#F4E8D2]' : 'text-slate-900'
-                            }`}
-                          >
-                            {profile?.first_name
-                              ? `${profile.first_name} ${profile.last_name || ''}`.trim()
-                              : user.email?.split('@')[0]}
-                          </p>
-                          <p
-                            className={`text-xs truncate ${
-                              isDark ? 'text-white/55' : 'text-slate-500'
-                            }`}
-                          >
-                            {user.email}
-                          </p>
-                        </div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#FF7A00] shrink-0">
-                          {isAdmin ? 'Admin' : 'Member'}
+                        <span className="w-7 h-7 rounded-lg bg-[#FF7A00]/10 text-[#FF9E64]/85 group-hover:bg-[#FF6A00]/20 group-hover:text-[#FF7A00] flex items-center justify-center shrink-0 transition-colors">
+                          <Ticket className="w-[16px] h-[16px]" aria-hidden="true" />
+                        </span>
+                        <span className="text-[14px] font-medium truncate">Book Your Seat</span>
+                      </button>
+                    </li>
+
+                    {/* View Cart */}
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          openCart();
+                        }}
+                        className="w-full min-h-[46px] py-3 flex items-center gap-3.5 text-left text-[#F4E8D2]/90 hover:text-[#FF9E64] transition-colors duration-200 group cursor-pointer focus:outline-none"
+                      >
+                        <span className="w-7 h-7 rounded-lg bg-[#FF7A00]/10 text-[#FF9E64]/85 group-hover:bg-[#FF6A00]/20 group-hover:text-[#FF7A00] flex items-center justify-center shrink-0 transition-colors">
+                          <ShoppingCart className="w-[16px] h-[16px]" aria-hidden="true" />
+                        </span>
+                        <span className="text-[14px] font-medium truncate">
+                          View Cart{totalCount > 0 ? ` (${totalCount})` : ''}
                         </span>
                       </button>
+                    </li>
 
-                      <div
-                        className={`grid grid-cols-2 gap-2 pt-3 border-t ${
-                          isDark ? 'border-white/10' : 'border-slate-200/80'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileMenuOpen(false);
-                            navigate('/profile');
-                          }}
-                          className={`min-h-[42px] px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98] ${
-                            isDark
-                              ? 'bg-white/5 border-white/10 text-[#F4E8D2] hover:border-[#FF7A00]'
-                              : 'bg-white border-slate-200 text-slate-800 hover:border-[#FF7A00]/50 hover:text-[#FF7A00]'
-                          }`}
-                        >
-                          <User className="w-3.5 h-3.5 text-[#FF7A00]" aria-hidden="true" />
-                          <span>My Profile</span>
-                        </button>
-
-                        {isAdmin ? (
+                    {/* Account Rows */}
+                    {user ? (
+                      <>
+                        <li>
                           <button
                             type="button"
                             onClick={() => {
                               setMobileMenuOpen(false);
-                              navigate('/admin');
+                              navigate('/profile');
                             }}
-                            className="min-h-[42px] px-3 rounded-xl bg-[#FF7A00] hover:bg-[#e86d00] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98]"
+                            className="w-full min-h-[46px] py-3 flex items-center gap-3.5 text-left text-[#F4E8D2]/90 hover:text-[#FF9E64] transition-colors duration-200 group cursor-pointer focus:outline-none"
                           >
-                            <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Admin Portal</span>
+                            <span className="w-7 h-7 rounded-lg bg-[#FF7A00]/10 text-[#FF9E64]/85 group-hover:bg-[#FF6A00]/20 group-hover:text-[#FF7A00] flex items-center justify-center shrink-0 transition-colors">
+                              <User className="w-[16px] h-[16px]" aria-hidden="true" />
+                            </span>
+                            <span className="text-[14px] font-medium truncate">My Profile</span>
                           </button>
-                        ) : (
+                        </li>
+
+                        {isAdmin && (
+                          <li>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMobileMenuOpen(false);
+                                navigate('/admin');
+                              }}
+                              className="w-full min-h-[46px] py-3 flex items-center gap-3.5 text-left text-[#F4E8D2]/90 hover:text-[#FF9E64] transition-colors duration-200 group cursor-pointer focus:outline-none"
+                            >
+                              <span className="w-7 h-7 rounded-lg bg-[#FF7A00]/10 text-[#FF9E64]/85 group-hover:bg-[#FF6A00]/20 group-hover:text-[#FF7A00] flex items-center justify-center shrink-0 transition-colors">
+                                <Shield className="w-[16px] h-[16px]" aria-hidden="true" />
+                              </span>
+                              <span className="text-[14px] font-medium truncate">Admin Portal</span>
+                            </button>
+                          </li>
+                        )}
+
+                        <li>
                           <button
                             type="button"
                             onClick={() => {
                               signOut();
                               setMobileMenuOpen(false);
                             }}
-                            className={`min-h-[42px] px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98] ${
-                              isDark
-                                ? 'bg-red-950/40 border-red-400/25 text-red-300 hover:bg-red-950/70'
-                                : 'bg-white border-slate-200 text-red-600 hover:bg-red-50'
-                            }`}
+                            className="w-full min-h-[46px] py-3 flex items-center gap-3.5 text-left text-[#F4E8D2]/90 hover:text-red-300 transition-colors duration-200 group cursor-pointer focus:outline-none"
                           >
-                            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Sign Out</span>
+                            <span className="w-7 h-7 rounded-lg bg-[#FF7A00]/10 text-[#FF9E64]/85 group-hover:bg-red-500/15 group-hover:text-red-300 flex items-center justify-center shrink-0 transition-colors">
+                              <LogOut className="w-[16px] h-[16px]" aria-hidden="true" />
+                            </span>
+                            <span className="text-[14px] font-medium truncate">Logout</span>
                           </button>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`text-xs font-bold uppercase tracking-wider ${
-                            isDark ? 'text-[#F4E8D2]' : 'text-slate-800'
-                          }`}
-                        >
-                          Member Access
-                        </span>
-                        <span
-                          className={`text-[11px] ${
-                            isDark ? 'text-white/55' : 'text-slate-500'
-                          }`}
-                        >
-                          Bookings &amp; itineraries
-                        </span>
-                      </div>
+                        </li>
+                      </>
+                    ) : (
+                      <>
+                        <li>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMobileMenuOpen(false);
+                              navigate('/login');
+                            }}
+                            className="w-full min-h-[46px] py-3 flex items-center gap-3.5 text-left text-[#F4E8D2]/90 hover:text-[#FF9E64] transition-colors duration-200 group cursor-pointer focus:outline-none"
+                          >
+                            <span className="w-7 h-7 rounded-lg bg-[#FF7A00]/10 text-[#FF9E64]/85 group-hover:bg-[#FF6A00]/20 group-hover:text-[#FF7A00] flex items-center justify-center shrink-0 transition-colors">
+                              <User className="w-[16px] h-[16px]" aria-hidden="true" />
+                            </span>
+                            <span className="text-[14px] font-medium truncate">Sign In</span>
+                          </button>
+                        </li>
 
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileMenuOpen(false);
-                            navigate('/login');
-                          }}
-                          className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center transition-colors cursor-pointer active:scale-[0.98] ${
-                            isDark
-                              ? 'bg-white/5 border-white/15 text-[#F4E8D2] hover:border-[#FF7A00]'
-                              : 'bg-white border-slate-200 text-slate-800 hover:border-[#FF7A00]'
-                          }`}
-                        >
-                          Sign In
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileMenuOpen(false);
-                            navigate('/register');
-                          }}
-                          className="min-h-[44px] px-3 rounded-xl bg-[#FF7A00] hover:bg-[#e86d00] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98] shadow-sm shadow-[#FF7A00]/25"
-                        >
-                          <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Register</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </motion.div>
+                        <li>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMobileMenuOpen(false);
+                              navigate('/register');
+                            }}
+                            className="w-full min-h-[46px] py-3 flex items-center gap-3.5 text-left text-[#F4E8D2]/90 hover:text-[#FF9E64] transition-colors duration-200 group cursor-pointer focus:outline-none"
+                          >
+                            <span className="w-7 h-7 rounded-lg bg-[#FF7A00]/10 text-[#FF9E64]/85 group-hover:bg-[#FF6A00]/20 group-hover:text-[#FF7A00] flex items-center justify-center shrink-0 transition-colors">
+                              <UserPlus className="w-[16px] h-[16px]" aria-hidden="true" />
+                            </span>
+                            <span className="text-[14px] font-medium truncate">Register</span>
+                          </button>
+                        </li>
+                      </>
+                    )}
+                  </ul>
+                </nav>
               </div>
 
-              {/* Drawer Footer Primary CTA */}
-              <div
-                className={`p-5 border-t shrink-0 ${
-                  isDark ? 'border-white/10 bg-[#08121B]' : 'border-slate-100 bg-white'
-                }`}
-              >
+              {/* Drawer Footer Pill Close CTA */}
+              <div className="relative z-10 px-6 pb-6 pt-3 shrink-0 bg-[#08121B]">
                 <button
+                  ref={drawerCloseButtonRef}
                   type="button"
-                  onClick={() => {
-                    onOpenBookingModal();
-                    setMobileMenuOpen(false);
-                  }}
-                  className="w-full min-h-[52px] rounded-2xl font-['Poppins'] text-sm font-bold uppercase tracking-wider text-white bg-gradient-to-r from-[#F97316] to-[#FF9800] hover:from-[#ff8c20] hover:to-[#ffaa33] flex items-center justify-center gap-2.5 shadow-lg shadow-[#FF7A00]/30 transition-all active:scale-[0.985] cursor-pointer"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="w-full min-h-[46px] rounded-full font-['Poppins'] text-sm font-semibold tracking-wide text-white bg-gradient-to-r from-[#E67A3A] to-[#FF6A00] hover:from-[#FF6A00] hover:to-[#ff8524] flex items-center justify-center shadow-lg shadow-[#FF6A00]/25 transition-all active:scale-[0.985] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                 >
-                  <span>Book Your Seat</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  Close
                 </button>
               </div>
             </motion.aside>
