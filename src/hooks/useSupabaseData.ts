@@ -968,6 +968,162 @@ export function useAuthPageBackground() {
 }
 
 // ============================================================================
+// Slide-Out Navigation Menu Glassmorphism Config
+// ============================================================================
+export interface MenuThemeConfig {
+  enabled: boolean;
+  glass_opacity: number;
+  glass_blur: number;
+  border_contrast: number;
+  orange_glow: number;
+  backdrop_dim: number;
+}
+
+export const DEFAULT_MENU_THEME: MenuThemeConfig = {
+  enabled: true,
+  glass_opacity: 68,
+  glass_blur: 22,
+  border_contrast: 36,
+  orange_glow: 18,
+  backdrop_dim: 55,
+};
+
+export function parseMenuThemeConfig(raw?: string | Record<string, any> | null): MenuThemeConfig {
+  if (!raw) return { ...DEFAULT_MENU_THEME };
+  let parsed: any = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return { ...DEFAULT_MENU_THEME };
+    }
+  }
+  if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_MENU_THEME };
+
+  return {
+    enabled: parsed.enabled !== false,
+    glass_opacity: clampNum(parsed.glass_opacity, DEFAULT_MENU_THEME.glass_opacity, 20, 94),
+    glass_blur: clampNum(parsed.glass_blur, DEFAULT_MENU_THEME.glass_blur, 0, 36),
+    border_contrast: clampNum(parsed.border_contrast, DEFAULT_MENU_THEME.border_contrast, 0, 100),
+    orange_glow: clampNum(parsed.orange_glow, DEFAULT_MENU_THEME.orange_glow, 0, 60),
+    backdrop_dim: clampNum(parsed.backdrop_dim, DEFAULT_MENU_THEME.backdrop_dim, 0, 85),
+  };
+}
+
+export function computeMenuGlassStyles(config: MenuThemeConfig) {
+  const contrastRatio = config.border_contrast / 100;
+  const glowRatio = config.orange_glow / 100;
+  const dimAlpha = config.backdrop_dim / 100;
+
+  if (!config.enabled) {
+    const panelStyle: CSSProperties = {
+      backgroundColor: 'rgba(8, 18, 27, 0.98)',
+      borderLeft: '1px solid rgba(255, 255, 255, 0.10)',
+      boxShadow: '-24px 0 60px rgba(0, 0, 0, 0.65)',
+    };
+    const backdropStyle: CSSProperties = {
+      backgroundColor: `rgba(4, 10, 16, ${Math.max(0.55, dimAlpha).toFixed(3)})`,
+    };
+    return {
+      panelStyle,
+      backdropStyle,
+      dividerColor: 'rgba(255, 255, 255, 0.08)',
+    };
+  }
+
+  const bgAlpha = config.glass_opacity / 100;
+  const borderAlpha = 0.08 + contrastRatio * 0.28;
+  const highlightAlpha = 0.08 + contrastRatio * 0.24;
+  const topOrangeAlpha = glowRatio * 0.95;
+  const midOrangeAlpha = glowRatio * 0.42;
+
+  const panelStyle: CSSProperties = {
+    backgroundColor: `rgba(8, 18, 27, ${bgAlpha.toFixed(3)})`,
+    backgroundImage: `linear-gradient(155deg, rgba(255, 106, 0, ${topOrangeAlpha.toFixed(3)}) 0%, rgba(230, 122, 58, ${midOrangeAlpha.toFixed(3)}) 32%, rgba(8, 18, 27, 0.12) 78%)`,
+    backdropFilter: `blur(${config.glass_blur}px) saturate(165%)`,
+    WebkitBackdropFilter: `blur(${config.glass_blur}px) saturate(165%)`,
+    borderLeft: `1px solid rgba(255, 255, 255, ${borderAlpha.toFixed(3)})`,
+    boxShadow: `inset 1px 0 0 rgba(255, 255, 255, ${highlightAlpha.toFixed(3)}), -24px 0 60px rgba(0, 0, 0, 0.58)`,
+  };
+
+  const backdropStyle: CSSProperties = {
+    backgroundColor: `rgba(4, 10, 16, ${dimAlpha.toFixed(3)})`,
+    backdropFilter: 'blur(4px)',
+    WebkitBackdropFilter: 'blur(4px)',
+  };
+
+  const dividerColor = `rgba(255, 255, 255, ${(0.06 + contrastRatio * 0.12).toFixed(3)})`;
+
+  return {
+    panelStyle,
+    backdropStyle,
+    dividerColor,
+  };
+}
+
+const MENU_THEME_BROADCAST_CHANNEL = 'ca-navigation-menu-theme-sync';
+
+export function broadcastMenuThemeUpdate(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const bc = new BroadcastChannel(MENU_THEME_BROADCAST_CHANNEL);
+      bc.postMessage({ event: 'menu_theme_updated' });
+      bc.close();
+    }
+  } catch {
+    // Ignore if BroadcastChannel is unavailable
+  }
+}
+
+export function useMenuTheme() {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
+    let bc: BroadcastChannel | null = null;
+    try {
+      bc = new BroadcastChannel(MENU_THEME_BROADCAST_CHANNEL);
+      bc.onmessage = (ev) => {
+        if (ev?.data?.event === 'menu_theme_updated') {
+          queryClient.invalidateQueries({ queryKey: ['navigation-menu-theme'] });
+        }
+      };
+    } catch {
+      // Ignore
+    }
+    return () => {
+      try {
+        bc?.close();
+      } catch {
+        // Ignore
+      }
+    };
+  }, [queryClient]);
+
+  return useQuery<MenuThemeConfig>({
+    queryKey: ['navigation-menu-theme'],
+    queryFn: async () => {
+      const proxied = await fetchFromCmsProxy<any[]>('navigation-menu-theme');
+      const row = proxied ? proxied[0] : null;
+      if (row?.description) {
+        return parseMenuThemeConfig(row.description);
+      }
+      const { data, error } = await supabase
+        .from('categories')
+        .select('description')
+        .eq('slug', 'navigation-menu-theme')
+        .maybeSingle();
+      if (error && error.code !== 'PGRST116') throw error;
+      return parseMenuThemeConfig(data?.description);
+    },
+    staleTime: CMS_STALE_TIME,
+    gcTime: CMS_GC_TIME,
+    refetchOnWindowFocus: false,
+  });
+}
+
+// ============================================================================
 // Community Polls & Lightweight Tally System (Free-Tier Scalable)
 // ============================================================================
 export type PollStatusMode = 'auto' | 'live' | 'open' | 'closed';

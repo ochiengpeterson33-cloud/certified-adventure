@@ -16,7 +16,10 @@ import {
   usePackages,
   useHomepageVisibility,
   useWebsiteSocialLinks,
+  useMenuTheme,
   DEFAULT_HOMEPAGE_VISIBILITY,
+  DEFAULT_MENU_THEME,
+  computeMenuGlassStyles,
 } from '../hooks/useSupabaseData';
 import {
   buildWhatsAppHref,
@@ -43,6 +46,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
   const { data: packages } = usePackages();
   const { data: visibilityData } = useHomepageVisibility();
   const { data: socialLinks } = useWebsiteSocialLinks();
+  const { data: menuThemeData } = useMenuTheme();
+  const menuGlass = computeMenuGlassStyles(menuThemeData ?? DEFAULT_MENU_THEME);
   const visSections = (visibilityData || DEFAULT_HOMEPAGE_VISIBILITY).sections;
   const featuredPackages = packages?.filter(p => p.active !== false).slice(0, 4) || [];
 
@@ -480,7 +485,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
               transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
               onClick={() => setMobileMenuOpen(false)}
               aria-hidden="true"
-              className="fixed inset-0 bg-[#040A10]/70 backdrop-blur-[3px]"
+              style={menuGlass.backdropStyle}
+              className="fixed inset-0"
             />
 
             {/* Right Slide-In Drawer Panel */}
@@ -493,7 +499,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-              className="fixed top-0 right-0 bottom-0 w-[82vw] max-w-[330px] flex flex-col bg-[#08121B] text-[#F4E8D2] border-l border-white/10 shadow-[-24px_0_60px_rgba(0,0,0,0.65)] overflow-hidden"
+              style={menuGlass.panelStyle}
+              className="fixed top-0 right-0 bottom-0 w-[82vw] max-w-[330px] flex flex-col text-[#F4E8D2] overflow-hidden"
             >
               {/* Subtle Curved Decorative Rings in Top-Left Corner */}
               <div
@@ -545,7 +552,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
               {/* Scrollable Clean Divided Menu List */}
               <div className="relative z-10 flex-1 overflow-y-auto overscroll-contain px-6 pb-4">
                 <nav aria-label="Mobile Navigation">
-                  <ul className="divide-y divide-white/[0.08]">
+                  <ul
+                    style={{ '--menu-divider': menuGlass.dividerColor } as React.CSSProperties}
+                    className="divide-y [&>*]:border-[color:var(--menu-divider)]"
+                  >
                     {navLinks.map((link, idx) => {
                       const isActive = activeSection === link.id;
                       const label =
@@ -730,7 +740,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBookingModal, onNavigateSe
               </div>
 
               {/* Drawer Footer Pill Close CTA */}
-              <div className="relative z-10 px-6 pb-6 pt-3 shrink-0 bg-[#08121B]">
+              <div
+                style={{ borderColor: menuGlass.dividerColor }}
+                className="relative z-10 px-6 pb-6 pt-3 shrink-0 bg-transparent border-t"
+              >
                 <button
                   ref={drawerCloseButtonRef}
                   type="button"

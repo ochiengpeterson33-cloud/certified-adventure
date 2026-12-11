@@ -17,14 +17,24 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
+  PanelRight,
+  Home,
+  Compass,
+  Calendar,
+  Mail,
 } from 'lucide-react';
 import { optimizeImageForUpload } from '../lib/imageOptimizer';
 import {
   AuthPageThemeConfig,
+  broadcastMenuThemeUpdate,
   broadcastSocialLinksUpdate,
+  computeMenuGlassStyles,
   DEFAULT_AUTH_PAGE_THEME,
+  DEFAULT_MENU_THEME,
   invalidateServerCache,
+  MenuThemeConfig,
   parseAuthPageThemeConfig,
+  parseMenuThemeConfig,
 } from '../hooks/useSupabaseData';
 import {
   buildWhatsAppHref,
@@ -82,6 +92,35 @@ const CONTRAST_PRESETS: { label: string; values: Omit<AuthPageThemeConfig, 'imag
   },
 ];
 
+const MENU_GLASS_PRESETS: { label: string; values: MenuThemeConfig }[] = [
+  {
+    label: 'Airy Frosted Glass',
+    values: {
+      enabled: true,
+      glass_opacity: 44,
+      glass_blur: 24,
+      border_contrast: 48,
+      orange_glow: 22,
+      backdrop_dim: 42,
+    },
+  },
+  {
+    label: 'Balanced Sunset Glass',
+    values: { ...DEFAULT_MENU_THEME },
+  },
+  {
+    label: 'Deep Smoked Glass',
+    values: {
+      enabled: true,
+      glass_opacity: 84,
+      glass_blur: 26,
+      border_contrast: 30,
+      orange_glow: 14,
+      backdrop_dim: 68,
+    },
+  },
+];
+
 export function SettingsManager() {
   const queryClient = useQueryClient();
   const [settings, setSettings] = useState<WebsiteSettings | null>(null);
@@ -96,6 +135,12 @@ export function SettingsManager() {
   const [authBgSaved, setAuthBgSaved] = useState(false);
   const [authBgError, setAuthBgError] = useState<string | null>(null);
   const [galleryPickerImages, setGalleryPickerImages] = useState<{ id: string; url: string; label: string }[]>([]);
+
+  // Slide-Out Navigation Menu Glassmorphism State
+  const [menuTheme, setMenuTheme] = useState<MenuThemeConfig>({ ...DEFAULT_MENU_THEME });
+  const [isSavingMenuTheme, setIsSavingMenuTheme] = useState(false);
+  const [menuThemeSaved, setMenuThemeSaved] = useState(false);
+  const [menuThemeError, setMenuThemeError] = useState<string | null>(null);
 
   const { isLoading, error } = useQuery({
     queryKey: ['settings'],
@@ -132,14 +177,19 @@ export function SettingsManager() {
     },
   });
 
-  // Load current Login & Register background & contrast settings + quick-pick photos
+  // Load current Login & Register background, Menu glassmorphism settings, and quick-pick photos
   useEffect(() => {
-    async function loadAuthBackground() {
-      const [{ data: catRow }, { data: heroRows }, { data: galleryRows }] = await Promise.all([
+    async function loadThemeConfigs() {
+      const [{ data: catRow }, { data: menuThemeRow }, { data: heroRows }, { data: galleryRows }] = await Promise.all([
         supabase
           .from('categories')
           .select('description')
           .eq('slug', 'auth-page-background')
+          .maybeSingle(),
+        supabase
+          .from('categories')
+          .select('description')
+          .eq('slug', 'navigation-menu-theme')
           .maybeSingle(),
         supabase.from('hero_slides').select('id, image_url, title').limit(6),
         supabase.from('gallery').select('id, image_url, title').order('created_at', { ascending: false }).limit(6),
@@ -147,6 +197,9 @@ export function SettingsManager() {
 
       if (catRow?.description) {
         setAuthTheme(parseAuthPageThemeConfig(catRow.description));
+      }
+      if (menuThemeRow?.description) {
+        setMenuTheme(parseMenuThemeConfig(menuThemeRow.description));
       }
 
       const picks: { id: string; url: string; label: string }[] = [];
@@ -161,7 +214,7 @@ export function SettingsManager() {
       setGalleryPickerImages(picks.slice(0, 8));
     }
 
-    loadAuthBackground();
+    loadThemeConfigs();
   }, []);
 
   const persistAuthTheme = async (nextTheme: AuthPageThemeConfig) => {
@@ -212,6 +265,54 @@ export function SettingsManager() {
       setAuthBgError(err?.message || 'Failed to save background & contrast settings.');
     } finally {
       setIsSavingAuthBg(false);
+    }
+  };
+
+  const persistMenuTheme = async (nextTheme: MenuThemeConfig) => {
+    setIsSavingMenuTheme(true);
+    setMenuThemeSaved(false);
+    setMenuThemeError(null);
+    try {
+      const sanitized = parseMenuThemeConfig(nextTheme);
+      const payload = {
+        name: 'NAVIGATION MENU THEME',
+        slug: 'navigation-menu-theme',
+        description: JSON.stringify({
+          ...sanitized,
+          updated_at: new Date().toISOString(),
+        }),
+      };
+
+      const { data: existing, error: fetchErr } = await supabase
+        .from('categories')
+        .select('id')
+        .eq('slug', 'navigation-menu-theme')
+        .maybeSingle();
+      if (fetchErr) throw fetchErr;
+
+      if (existing?.id) {
+        const { error: updateErr } = await supabase
+          .from('categories')
+          .update(payload)
+          .eq('id', existing.id);
+        if (updateErr) throw updateErr;
+      } else {
+        const { error: insertErr } = await supabase.from('categories').insert(payload);
+        if (insertErr) throw insertErr;
+      }
+
+      setMenuTheme(sanitized);
+      queryClient.setQueryData(['navigation-menu-theme'], sanitized);
+      queryClient.invalidateQueries({ queryKey: ['navigation-menu-theme'] });
+      await invalidateServerCache(['cms']);
+      broadcastMenuThemeUpdate();
+      setMenuThemeSaved(true);
+      setTimeout(() => setMenuThemeSaved(false), 3000);
+    } catch (err: any) {
+      console.error('Error saving menu glassmorphism theme:', err);
+      setMenuThemeError(err?.message || 'Failed to save menu glassmorphism settings.');
+    } finally {
+      setIsSavingMenuTheme(false);
     }
   };
 
@@ -398,6 +499,8 @@ export function SettingsManager() {
 
   const previewDim = Math.max(0, Math.min(0.8, authTheme.backdrop_dim / 100));
   const previewGlass = Math.max(0, Math.min(0.85, authTheme.glass_opacity / 100));
+  const previewMenuGlass = computeMenuGlassStyles(menuTheme);
+  const menuPreviewBackdrop = authTheme.image_url || galleryPickerImages[0]?.url || '';
 
   return (
     <div className="p-4 md:p-8 max-w-4xl mx-auto space-y-8">
@@ -764,6 +867,328 @@ export function SettingsManager() {
           <span>Level Experiences Contrast</span>
           <ArrowRight size={14} />
         </Link>
+      </div>
+
+      {/* Slide-Out Navigation Menu — Glassmorphism Controls */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div className="p-6 md:p-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
+            <div>
+              <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                <PanelRight size={20} className="text-black" />
+                Slide-Out Menu — Glassmorphism
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Customize frosted glass translucency, backdrop blur, edge contrast, and sunset orange glow for the mobile &amp; tablet menu drawer.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              {menuThemeSaved && (
+                <span className="text-xs font-semibold text-green-600 flex items-center gap-1.5">
+                  <CheckCircle2 size={15} /> Saved &amp; Live
+                </span>
+              )}
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-gray-700">
+                  {menuTheme.enabled ? 'Glass On' : 'Solid Dark'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={menuTheme.enabled}
+                  aria-label="Toggle slide-out menu glassmorphism"
+                  onClick={() =>
+                    setMenuTheme((prev) => ({ ...prev, enabled: !prev.enabled }))
+                  }
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-black ${
+                    menuTheme.enabled ? 'bg-emerald-600' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
+                      menuTheme.enabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {menuThemeError && (
+            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+              <AlertCircle size={15} className="shrink-0" />
+              <span>{menuThemeError}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Live Interactive Drawer Preview */}
+            <div className="lg:col-span-5 space-y-2">
+              <span className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+                Live Right-Drawer Preview
+              </span>
+              <div className="relative h-[320px] w-full rounded-xl overflow-hidden border border-gray-200 bg-[#08121B]">
+                {menuPreviewBackdrop ? (
+                  <img
+                    src={menuPreviewBackdrop}
+                    alt="Slide-out menu backdrop preview"
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-gradient-to-br from-[#08121B] via-[#172f46] to-[#FF6A00]/60" />
+                )}
+
+                {/* Warm scenic accent orbs behind glass to make blur clearly visible */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-8 left-1/3 w-28 h-28 rounded-full bg-[#FF7A00]/55 blur-xl"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-10 left-1/4 w-24 h-24 rounded-full bg-amber-300/35 blur-lg"
+                />
+
+                {/* Overlay Dimmer */}
+                <div style={previewMenuGlass.backdropStyle} className="absolute inset-0" />
+
+                {/* Left underlying page hint */}
+                <div className="absolute inset-y-0 left-0 w-[34%] p-3.5 flex flex-col justify-between text-white/80">
+                  <span className="text-[10px] font-bold tracking-wider uppercase text-[#FF9E64]">
+                    Certified
+                  </span>
+                  <div className="space-y-1">
+                    <p className="text-xs font-bold leading-tight text-white">
+                      Explore Kenya
+                    </p>
+                    <p className="text-[10px] text-white/70 leading-snug">
+                      Live site behind drawer
+                    </p>
+                  </div>
+                </div>
+
+                {/* Right Frosted Drawer Preview */}
+                <div
+                  style={previewMenuGlass.panelStyle}
+                  className="absolute inset-y-0 right-0 w-[66%] flex flex-col text-[#F4E8D2] overflow-hidden"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-10 -left-8 w-24 h-24 rounded-full border-[8px] border-[#FF7A00]/[0.07]"
+                  />
+
+                  <div className="relative z-10 px-4 pt-4 pb-2.5 flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#E67A3A] to-[#FF6A00] p-[1.5px] shrink-0">
+                      <div className="w-full h-full rounded-full bg-[#0C1A26] flex items-center justify-center text-[11px] font-bold text-white">
+                        CA
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-white truncate">
+                        Certified Adventures
+                      </p>
+                      <p className="text-[10px] text-[#F4E8D2]/55 truncate">
+                        Member access
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="relative z-10 flex-1 px-4 overflow-hidden">
+                    <ul
+                      style={{ '--menu-divider': previewMenuGlass.dividerColor } as React.CSSProperties}
+                      className="divide-y [&>*]:border-[color:var(--menu-divider)]"
+                    >
+                      {[
+                        { label: 'Home', Icon: Home, active: true },
+                        { label: 'Experiences', Icon: Compass, active: false },
+                        { label: 'Events', Icon: Calendar, active: false },
+                        { label: 'Contact', Icon: Mail, active: false },
+                      ].map((item) => (
+                        <li key={item.label} className="py-2 flex items-center gap-2.5">
+                          <span
+                            className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${
+                              item.active
+                                ? 'bg-[#FF6A00]/20 text-[#FF7A00]'
+                                : 'bg-[#FF7A00]/10 text-[#FF9E64]/85'
+                            }`}
+                          >
+                            <item.Icon className="w-3 h-3" />
+                          </span>
+                          <span
+                            className={`text-[11px] font-medium ${
+                              item.active ? 'text-[#FF9E64]' : 'text-[#F4E8D2]/90'
+                            }`}
+                          >
+                            {item.label}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div
+                    style={{ borderColor: previewMenuGlass.dividerColor }}
+                    className="relative z-10 px-4 pb-3.5 pt-2.5 border-t"
+                  >
+                    <div className="w-full py-1.5 rounded-full bg-gradient-to-r from-[#E67A3A] to-[#FF6A00] text-center text-[11px] font-semibold text-white shadow-md shadow-[#FF6A00]/25">
+                      Close
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Presets + Range Sliders */}
+            <div className="lg:col-span-7 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                  <Sliders size={16} className="text-black" />
+                  Presets &amp; Frost Controls
+                </h3>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {MENU_GLASS_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => setMenuTheme({ ...preset.values })}
+                      className="px-2.5 py-1 rounded-md border border-gray-200 hover:border-black bg-gray-50 hover:bg-neutral-100 text-[11px] font-semibold text-gray-700 transition-colors cursor-pointer"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setMenuTheme({ ...DEFAULT_MENU_THEME })}
+                    className="px-2.5 py-1 rounded-md border border-gray-200 hover:border-gray-300 text-[11px] font-semibold text-gray-500 hover:text-gray-800 inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <RotateCcw size={12} /> Reset
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-gray-50/80 border border-gray-200/80 rounded-xl p-4">
+                <div className={menuTheme.enabled ? '' : 'opacity-55'}>
+                  <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1">
+                    <span>Glass Opacity</span>
+                    <span className="tabular-nums text-black">{menuTheme.glass_opacity}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={20}
+                    max={94}
+                    disabled={!menuTheme.enabled}
+                    value={menuTheme.glass_opacity}
+                    onChange={(e) =>
+                      setMenuTheme((prev) => ({ ...prev, glass_opacity: Number(e.target.value) }))
+                    }
+                    className="w-full accent-black cursor-pointer disabled:cursor-not-allowed"
+                  />
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Lower = clearer see-through glass
+                  </p>
+                </div>
+
+                <div className={menuTheme.enabled ? '' : 'opacity-55'}>
+                  <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1">
+                    <span>Glass Blur</span>
+                    <span className="tabular-nums text-black">{menuTheme.glass_blur}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={36}
+                    disabled={!menuTheme.enabled}
+                    value={menuTheme.glass_blur}
+                    onChange={(e) =>
+                      setMenuTheme((prev) => ({ ...prev, glass_blur: Number(e.target.value) }))
+                    }
+                    className="w-full accent-black cursor-pointer disabled:cursor-not-allowed"
+                  />
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Softens background detail behind links
+                  </p>
+                </div>
+
+                <div className={menuTheme.enabled ? '' : 'opacity-55'}>
+                  <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1">
+                    <span>Border &amp; Divider Contrast</span>
+                    <span className="tabular-nums text-black">{menuTheme.border_contrast}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    disabled={!menuTheme.enabled}
+                    value={menuTheme.border_contrast}
+                    onChange={(e) =>
+                      setMenuTheme((prev) => ({ ...prev, border_contrast: Number(e.target.value) }))
+                    }
+                    className="w-full accent-black cursor-pointer disabled:cursor-not-allowed"
+                  />
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Crispness of frosted rim &amp; row lines
+                  </p>
+                </div>
+
+                <div className={menuTheme.enabled ? '' : 'opacity-55'}>
+                  <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1">
+                    <span>Orange Ambient Glow</span>
+                    <span className="tabular-nums text-black">{menuTheme.orange_glow}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={60}
+                    disabled={!menuTheme.enabled}
+                    value={menuTheme.orange_glow}
+                    onChange={(e) =>
+                      setMenuTheme((prev) => ({ ...prev, orange_glow: Number(e.target.value) }))
+                    }
+                    className="w-full accent-black cursor-pointer disabled:cursor-not-allowed"
+                  />
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Warm sunset orange tint in glass
+                  </p>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1">
+                    <span>Backdrop Dim</span>
+                    <span className="tabular-nums text-black">{menuTheme.backdrop_dim}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={85}
+                    value={menuTheme.backdrop_dim}
+                    onChange={(e) =>
+                      setMenuTheme((prev) => ({ ...prev, backdrop_dim: Number(e.target.value) }))
+                    }
+                    className="w-full accent-black cursor-pointer"
+                  />
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Darkens page behind open menu
+                  </p>
+                </div>
+
+                <div className="flex items-end">
+                  <button
+                    type="button"
+                    onClick={() => persistMenuTheme(menuTheme)}
+                    disabled={isSavingMenuTheme}
+                    className="w-full py-2.5 px-4 rounded-lg bg-black hover:bg-neutral-800 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
+                  >
+                    <Save size={15} />
+                    <span>{isSavingMenuTheme ? 'Saving Menu Glass...' : 'Save Menu Glassmorphism'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Existing Website Settings Form */}
